@@ -28,8 +28,8 @@
       "repository": "https://github.com/cursor/plugins.git",
       "ref": "main",
       "root": "pstack",
-      "commit": "ca782ed8b3c2c521cead8e1720d55c3a5dbf2347",
-      "sha256": "287c2bbb8a353890d6a7e849daaa9343f6817ce728d08e1811c9abe63fb60d04",
+      "commit": "4d5593ed7f5d978ab643800443aad3d8c131d289",
+      "sha256": "70924a466616fcd447486a9cf26a4d0bcbdf248cf7da183163423329e41cfebf",
       "exclude_paths": [
         ".gitignore"
       ]
@@ -108,8 +108,8 @@
       "repository": "https://github.com/google/skills.git",
       "ref": "main",
       "root": ".",
-      "commit": "10c799ee69bcdb10b82836403d1531bfcc3d9d24",
-      "sha256": "345cd5c09736f2a2f331e6f3cdc3d6092870ec8767e229e1556c406dfc70c2c4",
+      "commit": "f2e883f30550262efce371c9b7ce5dd700ab4426",
+      "sha256": "6f4bc6bcba8cf77bf9729cdacb5397ad54a0ebeee7f6a9f388bac9070c342977",
       "exclude_paths": [
         ".agents",
         ".claude-plugin",
