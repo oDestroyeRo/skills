@@ -270,7 +270,7 @@ def fetch_source(source, destination, locked_commit=None):
         return saved
 
 
-def metadata(file):
+def read_skill(file):
     text = file.read_text()
     match = re.match(r"\A---\n(.*?)\n---(?:\n|\Z)", text, re.DOTALL)
     if not match:
@@ -284,7 +284,7 @@ def metadata(file):
     name = fields.get("name", "").partition(":")[2].strip().strip("\"'")
     if not SLUG.fullmatch(name) or "description" not in fields:
         raise SkillError("Invalid skill name or missing description: " + str(file))
-    return name, fields
+    return name, fields, text[match.end():]
 
 
 def skill_roots(source, package):
@@ -300,23 +300,23 @@ def skill_roots(source, package):
     return roots
 
 
-def render_skill(name, fields, source_file, library, adapter):
+def render_skill(name, fields, instructions, resources, library, adapter):
     description = "\n".join(line.rstrip() for line in fields["description"].splitlines())
     header = ["name: " + name, description]
     for field in ("disable-model-invocation", "user-invocable"):
         if field in fields:
             header.append(fields[field])
-    body = (
-        "Resolve this entry point to its real path before following its links.\n\n"
-        "Read the complete [upstream skill](" + source_file + ") before doing the task.\n\n"
-        "Resolve `" + source_file + "` to its real path. Resolve the workflow's relative file "
-        "references from that upstream file, so its scripts, references, and sibling skills stay together.\n\n"
-        "When it names another skill, select the entry from the same collection or read "
+    context = (
+        "Generated from the bundled upstream skill with local discovery metadata. "
+        "Resolve this file to its real path before following the links in this section.\n\n"
+        "Use the [upstream skill directory](" + resources + ") as the base for relative file paths "
+        "in the instructions below.\n\n"
+        "When the instructions name another skill, select the entry from the same collection or read "
         "the matching file in [the upstream library](" + library + ").\n\n"
         "For harness-specific tools, delegation, models, or settings, read the "
-        "[harness adapter](" + adapter + ") and apply the section for the current harness.\n"
+        "[harness adapter](" + adapter + ") and apply the section for the current harness.\n\n"
     )
-    return "---\n" + "\n".join(header) + "\n---\n\n" + body
+    return "---\n" + "\n".join(header) + "\n---\n\n" + context + instructions.lstrip("\n")
 
 
 def copy_agent_metadata(source, destination, original_name, invocation_name):
@@ -330,13 +330,16 @@ def copy_agent_metadata(source, destination, original_name, invocation_name):
         config.write_text(text)
 
 
-def write_skill_entry(folder, bundle, entry, fields, invocation, *, link_from=None):
+def write_skill_entry(folder, bundle, entry, invocation, *, description_field=None, link_from=None):
     library = bundle / "upstream" / entry["source"]
     original = library / entry["path"]
+    _, fields, instructions = read_skill(original)
+    if description_field is not None:
+        fields["description"] = description_field
     link_from = folder if link_from is None else link_from
     folder.mkdir(parents=True)
     (folder / "SKILL.md").write_text(render_skill(
-        folder.name, fields, os.path.relpath(original, link_from),
+        folder.name, fields, instructions, os.path.relpath(original.parent, link_from),
         os.path.relpath(library, link_from), os.path.relpath(bundle / "docs/harnesses.md", link_from),
     ))
     agents = original.parent / "agents"
@@ -345,8 +348,9 @@ def write_skill_entry(folder, bundle, entry, fields, invocation, *, link_from=No
 
 
 def write_prefixed_skill(folder, bundle, entry, *, link_from=None):
-    _, fields = metadata(bundle / "skills" / entry["native_name"] / "SKILL.md")
-    write_skill_entry(folder, bundle, entry, fields, entry["name"], link_from=link_from)
+    _, fields, _ = read_skill(bundle / "skills" / entry["native_name"] / "SKILL.md")
+    write_skill_entry(folder, bundle, entry, entry["name"],
+                      description_field=fields["description"], link_from=link_from)
 
 
 def discover_skills(snapshots, configured_sources):
@@ -364,7 +368,7 @@ def discover_skills(snapshots, configured_sources):
                     skill_files.add(Path(directory) / "SKILL.md")
                     children.clear()
         for file in sorted(skill_files):
-            original, _ = metadata(file)
+            original, _, _ = read_skill(file)
             name = source_id + "-" + aliases.get(original, original)
             if len(name) > 64 or name in names:
                 raise SkillError("Duplicate or overlong skill name: " + name)

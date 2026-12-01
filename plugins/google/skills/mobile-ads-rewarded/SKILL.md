@@ -7,12 +7,33 @@ description: >-
   for "rewarded interstitial" ads.
 ---
 
-Resolve this entry point to its real path before following its links.
+Generated from the bundled upstream skill with local discovery metadata. Resolve this file to its real path before following the links in this section.
 
-Read the complete [upstream skill](../../upstream/google/skills/ads/google-mobile-ads-rewarded/SKILL.md) before doing the task.
+Use the [upstream skill directory](../../upstream/google/skills/ads/google-mobile-ads-rewarded) as the base for relative file paths in the instructions below.
 
-Resolve `../../upstream/google/skills/ads/google-mobile-ads-rewarded/SKILL.md` to its real path. Resolve the workflow's relative file references from that upstream file, so its scripts, references, and sibling skills stay together.
-
-When it names another skill, select the entry from the same collection or read the matching file in [the upstream library](../../upstream/google).
+When the instructions name another skill, select the entry from the same collection or read the matching file in [the upstream library](../../upstream/google).
 
 For harness-specific tools, delegation, models, or settings, read the [harness adapter](../../docs/harnesses.md) and apply the section for the current harness.
+
+# Google Mobile Ads SDK - Rewarded Ads
+
+Rewarded ads reward users with in-app items for interacting with full-screen
+ads. Rewarded ads are served after a user explicitly opts in to view a rewarded
+ad.
+
+## Workflow
+
+1.  **Determine the user's platform**: Identify if the project is Android,
+    iOS, or Unity. If unclear, ask before proceeding.
+
+2.  **Read the platform guide** for implementation details:
+    -   Android: `references/android-rewarded.md`
+    -   iOS: `references/ios-rewarded.md`
+    -   Unity: `references/unity-rewarded.md`
+
+3.  **Follow these steps in order**:
+    -   [ ] Load the ad
+    -   [ ] Register for ad event callbacks
+    -   [ ] Add a UI element to view the ad for a reward
+    -   [ ] Show the ad
+    -   [ ] Verify the implementation

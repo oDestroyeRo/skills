@@ -39,7 +39,8 @@ class NativePackagingTest(unittest.TestCase):
         self.assertFalse(any(path.is_symlink() for path in self.bundle.rglob("*")))
         self.assertEqual((self.bundle / "upstream/pstack/skills/tdd/examples.md").read_text(), "Original example for pstack\n")
         text = (self.bundle / "skills/tdd/SKILL.md").read_text()
-        self.assertIn("../../upstream/pstack/skills/tdd/SKILL.md", text)
+        self.assertIn("](../../upstream/pstack/skills/tdd)", text)
+        self.assertIn("Read [examples](examples.md).", text)
         self.assertTrue((self.bundle / "LICENSE").is_file())
         self.assertIn("upstream/pstack/LICENSE", (self.bundle / "THIRD_PARTY_NOTICES.md").read_text())
         self.assertFalse((self.bundle / ".cache").exists())
@@ -92,7 +93,7 @@ class NativePackagingTest(unittest.TestCase):
         self.fixture.command("sync")
         self.fixture.command("check")
         native = self.bundle / "skills/short-workflow/SKILL.md"
-        self.assertIn(f"../../upstream/pstack/skills/{original}/SKILL.md", native.read_text())
+        self.assertIn(f"](../../upstream/pstack/skills/{original})", native.read_text())
         installed = self.fixture.base / "installed"
         self.fixture.command("install", "--directory", str(installed))
         self.assertIn("name: pstack-short-workflow\n", (installed / "pstack-short-workflow/SKILL.md").read_text())
@@ -257,19 +258,25 @@ class NativePackagingTest(unittest.TestCase):
         checkout = self.fixture.upstreams["pstack"]
         skill = checkout / "pstack/skills/tdd/SKILL.md"
         revised = "description: Test the updated workflow."
-        skill.write_text(skill.read_text().replace("description: Test a public behavior.", revised))
+        instructions = "Follow the updated workflow."
+        skill.write_text(skill.read_text().replace("description: Test a public behavior.", revised)
+                         .replace("Read [examples](examples.md).", instructions))
         self.fixture.add_skill()
         self.fixture.command("sync")
         added = self.lock()["package_version"]
         self.assertNotEqual(added, original)
-        self.assertTrue((self.bundle / "skills/new-skill/SKILL.md").is_file())
-        self.assertIn(revised, (installed / "pstack-tdd/SKILL.md").read_text())
+        self.assertIn("New workflow.", (self.bundle / "skills/new-skill/SKILL.md").read_text())
+        cached = (installed / "pstack-tdd/SKILL.md").read_text()
+        self.assertIn(revised, cached)
+        self.assertIn(instructions, cached)
         self.assertTrue((installed / "pstack-new-skill/SKILL.md").is_file())
         self.fixture.command("package", "--archive")
         with zipfile.ZipFile(self.repo / "dist" / ("pstack-" + added + ".zip")) as archive:
-            self.assertIn(revised, archive.read("skills/tdd/SKILL.md").decode())
-            self.assertIn(revised, archive.read("prefixed-skills/pstack-tdd/SKILL.md").decode())
-            self.assertIn("prefixed-skills/pstack-new-skill/SKILL.md", archive.namelist())
+            for path in ("skills/tdd/SKILL.md", "prefixed-skills/pstack-tdd/SKILL.md"):
+                text = archive.read(path).decode()
+                self.assertIn(revised, text)
+                self.assertIn(instructions, text)
+            self.assertIn("New workflow.", archive.read("prefixed-skills/pstack-new-skill/SKILL.md").decode())
         shutil.rmtree(self.fixture.upstreams["pstack"] / "pstack/skills/tdd")
         self.fixture.commit(self.fixture.upstreams["pstack"], "retire existing skill")
         self.fixture.command("sync")
@@ -277,6 +284,10 @@ class NativePackagingTest(unittest.TestCase):
         self.assertNotEqual(removed, added)
         self.assertFalse((self.bundle / "skills/tdd").exists())
         self.assertFalse((self.bundle / "upstream/pstack/skills/tdd").exists())
+        self.fixture.command("package", "--archive")
+        with zipfile.ZipFile(self.repo / "dist" / ("pstack-" + removed + ".zip")) as archive:
+            self.assertNotIn("skills/tdd/SKILL.md", archive.namelist())
+            self.assertNotIn("prefixed-skills/pstack-tdd/SKILL.md", archive.namelist())
         for relative in ["package.json", ".claude-plugin/plugin.json"]:
             self.assertEqual(json.loads((self.bundle / relative).read_text())["version"], removed)
         self.fixture.command("check")
@@ -335,8 +346,9 @@ class NativePackagingTest(unittest.TestCase):
             self.assertIn("plugin.json", archive.namelist())
             self.assertIn("skills/tdd/SKILL.md", archive.namelist())
             self.assertIn("prefixed-skills/pstack-tdd/SKILL.md", archive.namelist())
-            self.assertIn("../../upstream/pstack/skills/tdd/SKILL.md",
-                          archive.read("prefixed-skills/pstack-tdd/SKILL.md").decode())
+            text = archive.read("prefixed-skills/pstack-tdd/SKILL.md").decode()
+            self.assertIn("](../../upstream/pstack/skills/tdd)", text)
+            self.assertIn("Read [examples](examples.md).", text)
             for manifest_file in (".cursor-plugin/plugin.json", ".antigravity-plugin/plugin.json"):
                 manifest = json.loads(archive.read(manifest_file))
                 self.assertEqual(manifest["skills"], "./prefixed-skills/")

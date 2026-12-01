@@ -4,12 +4,23 @@ description: >-
   DEPRECATED. Use the google-cloud-solution-agentic-analytics-spark-knowledge-catalog skill instead.
 ---
 
-Resolve this entry point to its real path before following its links.
+Generated from the bundled upstream skill with local discovery metadata. Resolve this file to its real path before following the links in this section.
 
-Read the complete [upstream skill](../../upstream/google/skills/cloud/google-cloud-solution-agentic-ai-data-science-workflow/SKILL.md) before doing the task.
+Use the [upstream skill directory](../../upstream/google/skills/cloud/google-cloud-solution-agentic-ai-data-science-workflow) as the base for relative file paths in the instructions below.
 
-Resolve `../../upstream/google/skills/cloud/google-cloud-solution-agentic-ai-data-science-workflow/SKILL.md` to its real path. Resolve the workflow's relative file references from that upstream file, so its scripts, references, and sibling skills stay together.
-
-When it names another skill, select the entry from the same collection or read the matching file in [the upstream library](../../upstream/google).
+When the instructions name another skill, select the entry from the same collection or read the matching file in [the upstream library](../../upstream/google).
 
 For harness-specific tools, delegation, models, or settings, read the [harness adapter](../../docs/harnesses.md) and apply the section for the current harness.
+
+# Deprecated. Use `google-cloud-solution-agentic-analytics-spark-knowledge-catalog`
+
+This skill has been deprecated. **Do not follow any instructions here and do not
+perform the task from this skill.**
+
+Invoke the **`google-cloud-solution-agentic-analytics-spark-knowledge-catalog`**
+skill instead, it contains the current, complete instructions.
+
+If you arrived here from an old reference (documentation, a saved prompt, or
+automation), update it from
+`google-cloud-solution-agentic-ai-data-science-workflow` to
+`google-cloud-solution-agentic-analytics-spark-knowledge-catalog`.

@@ -4,12 +4,16 @@ description: "Apply when wiring validation, error handling, or framework adapter
 disable-model-invocation: true
 ---
 
-Resolve this entry point to its real path before following its links.
+Generated from the bundled upstream skill with local discovery metadata. Resolve this file to its real path before following the links in this section.
 
-Read the complete [upstream skill](../../upstream/pstack/skills/principle-boundary-discipline/SKILL.md) before doing the task.
+Use the [upstream skill directory](../../upstream/pstack/skills/principle-boundary-discipline) as the base for relative file paths in the instructions below.
 
-Resolve `../../upstream/pstack/skills/principle-boundary-discipline/SKILL.md` to its real path. Resolve the workflow's relative file references from that upstream file, so its scripts, references, and sibling skills stay together.
-
-When it names another skill, select the entry from the same collection or read the matching file in [the upstream library](../../upstream/pstack).
+When the instructions name another skill, select the entry from the same collection or read the matching file in [the upstream library](../../upstream/pstack).
 
 For harness-specific tools, delegation, models, or settings, read the [harness adapter](../../docs/harnesses.md) and apply the section for the current harness.
+
+# Boundary Discipline
+
+Validate, narrow types, and handle errors where data crosses a system boundary (CLI args, config files, external APIs, network). Inside, trust the types: no re-validation and no redundant nil checks. Parse raw data into domain types at the boundary, and keep transport and framework types out of the public surface. Business logic lives in pure functions with no framework dependencies. The shell that calls them is thin.
+
+Two tests. Is this data crossing a boundary right now? If not, the validation is redundant. Can this be a pure function the shell just calls? If yes, extract it.

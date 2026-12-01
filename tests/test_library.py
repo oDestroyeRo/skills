@@ -12,11 +12,25 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class CheckedInLibraryTest(unittest.TestCase):
+    def assert_skill_entry(self, file, plugin, entry, name):
+        library = plugin / "upstream" / entry["source"]
+        original = library / entry["path"]
+        instructions = re.split(r"\n---(?:\n|\Z)", original.read_text(), maxsplit=1)[1].lstrip("\n")
+        header, body = re.split(r"\n---\n", file.read_text(), maxsplit=1)
+        self.assertIn(f"name: {name}", header.splitlines())
+        self.assertTrue(body.endswith(instructions), f"Missing upstream instructions in {file}")
+        context = body.removesuffix(instructions)
+        self.assertEqual({(file.parent.resolve() / link).resolve(strict=True)
+                          for link in re.findall(r'\]\(([^)]+)\)', context)},
+                         {path.resolve() for path in (original.parent, library, plugin / "docs/harnesses.md")})
+
     def test_native_packages_use_short_names_and_resolve_workflows(self):
         examples = {
             "cc": "frontend-design",
+            "google": "gemini-api",
             "mattpocock": "code-review",
             "mongodb": "query-optimizer",
+            "postgres": "pg-graph",
             "pstack": "how",
             "tstack": "full-stop",
         }
@@ -29,11 +43,9 @@ class CheckedInLibraryTest(unittest.TestCase):
                 self.assertEqual(set(native), {entry["native_name"] for entry in catalog})
                 self.assertFalse((plugin / "standalone-skills").exists())
                 self.assertIn(short_name, native)
-                for skill_name, file in native.items():
-                    text = file.read_text()
-                    self.assertIn(f"\nname: {skill_name}\n", text)
-                    for link in re.findall(r'\]\(([^)]+)\)', text):
-                        self.assertTrue((file.parent / link).exists(), (name, skill_name, link))
+                for entry in catalog:
+                    skill_name = entry["native_name"]
+                    self.assert_skill_entry(native[skill_name], plugin, entry, skill_name)
 
     def test_real_library_can_move_and_install_in_every_provider_directory(self):
         registry = ROOT / ".cache/installations.json"
@@ -52,22 +64,21 @@ class CheckedInLibraryTest(unittest.TestCase):
                                         cwd=checkout, capture_output=True, text=True)
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertFalse((checkout / "skills").exists())
-            folders = {}
+            skills = {}
             for file in (checkout / "plugins").glob("*/catalog.json"):
                 for entry in json.loads(file.read_text()):
-                    folders[entry["name"]] = checkout / ".cache/skill-files" / file.parent.name / entry["name"]
+                    skills[entry["name"]] = file.parent, entry
             targets = [".agents/skills", ".claude/skills", ".pi/agent/skills", ".gemini/config/skills",
                        ".gemini/antigravity-cli/skills", ".config/opencode/skills", ".cursor/skills",
                        ".dsh/skills"]
             for relative in targets:
                 directory = home / relative
-                self.assertEqual({path.name for path in directory.iterdir()}, set(folders))
-                for name, folder in folders.items():
+                self.assertEqual({path.name for path in directory.iterdir()}, set(skills))
+                for name, (plugin, entry) in skills.items():
                     installed = directory / name
+                    folder = checkout / ".cache/skill-files" / plugin.name / name
                     self.assertEqual(installed.resolve(), folder.resolve())
-                    text = (installed / "SKILL.md").read_text()
-                    for link in re.findall(r'\]\(([^)]+)\)', text):
-                        self.assertTrue((installed.resolve() / link).exists(), (name, link))
+                    self.assert_skill_entry(installed / "SKILL.md", plugin, entry, name)
             self.assertEqual(registry.read_bytes() if registry.exists() else None, previous_registry)
 
 

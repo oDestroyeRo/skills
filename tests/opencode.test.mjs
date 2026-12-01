@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
-import { access, readFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { test } from "node:test";
-import { pathToFileURL } from "node:url";
 import { Skill } from "@opencode/plugin";
 import { parse } from "yaml";
 
@@ -24,14 +23,12 @@ for (const { name: collection, source } of collections) {
     for (const definition of definitions) {
       Skill.Info.make(definition);
       const text = await readFile(definition.path, "utf8");
-      const header = parse(/^---\n([\s\S]*?)\n---\n/.exec(text)[1]);
+      const [, frontmatter, body] = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(text);
+      const header = parse(frontmatter);
       assert.equal(definition.name, `${collection}:${header.name}`);
       assert.equal(definition.id, definition.name);
       assert.equal(definition.autoinvoke, header["disable-model-invocation"] !== true);
-      assert.ok(definition.content.length > 0);
-      for (const [, link] of definition.content.matchAll(/\]\(([^)]+)\)/g)) {
-        await access(new URL(link, pathToFileURL(definition.path)));
-      }
+      assert.equal(definition.content, body);
     }
   });
 }

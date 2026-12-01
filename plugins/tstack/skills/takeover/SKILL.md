@@ -3,12 +3,48 @@ name: takeover
 description: Take over existing work. Use when the user asks to take over a PR, branch, or agent thread, or requests a takeover.
 ---
 
-Resolve this entry point to its real path before following its links.
+Generated from the bundled upstream skill with local discovery metadata. Resolve this file to its real path before following the links in this section.
 
-Read the complete [upstream skill](../../upstream/tstack/skills/takeover/SKILL.md) before doing the task.
+Use the [upstream skill directory](../../upstream/tstack/skills/takeover) as the base for relative file paths in the instructions below.
 
-Resolve `../../upstream/tstack/skills/takeover/SKILL.md` to its real path. Resolve the workflow's relative file references from that upstream file, so its scripts, references, and sibling skills stay together.
-
-When it names another skill, select the entry from the same collection or read the matching file in [the upstream library](../../upstream/tstack).
+When the instructions name another skill, select the entry from the same collection or read the matching file in [the upstream library](../../upstream/tstack).
 
 For harness-specific tools, delegation, models, or settings, read the [harness adapter](../../docs/harnesses.md) and apply the section for the current harness.
+
+# Takeover
+
+Take responsibility for finishing the original goal while preserving the
+original contributors' credit. Do not defend an implementation just because
+another agent already built it.
+
+Read the source PR, branch, or thread, including review findings and the user's
+later corrections. Resolve the handoff to the actual code and current head,
+and account for uncommitted work. Treat the handoff as context, not proof.
+
+For a replacement PR, import the original commits onto a new branch and add
+your fixes separately. Honor an explicitly requested in-place or stacked
+continuation instead. Do not overwrite unrelated work or change the original
+PR without authorization.
+
+Preserve Git authorship and existing co-author trailers. Credit the original
+contributors in the PR description and link the original PR when there is one.
+If the work will be squashed, preserve human author/co-author credit in the
+merge commit too, using verified identities rather than guessed emails. Model
+attribution is not a substitute for contributor credit.
+
+Use `modernize` to update the continuation against its intended base and
+current architecture. Rework what is necessary to finish the same goal, not
+unrelated features. Simplify the implementation without dropping intended
+behavior or surfaces. Recheck the source PR too: it may have improved while
+you were working.
+
+Independently verify the original failure and realistic workflows, following
+repository guidance and permissions. Green mocked tests do not prove the user
+experience works. State what remains unverified.
+
+When the requested finish includes a PR, use `file-pr` to file or update it,
+then `babysit-pr` rather than stopping at creation. Use `leaving-pr-comments`
+for replies. Merge or close the original PR only when authorized.
+
+Report what you inherited, what you changed, how you verified it, how credit
+was preserved, and any remaining decision.

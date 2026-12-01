@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { access, readFile, stat } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { parse } from "yaml";
 
 const SKILL_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -81,7 +81,8 @@ for (const { name: collection, source, npm_name: npmName, display_name: displayN
       assert.equal(candidate.path, join(candidate.resourceBase.path, "SKILL.md"));
 
       const raw = await readFile(candidate.path, "utf8");
-      const header = parse(/^---\n([\s\S]*?)\n---\n/.exec(raw)[1]);
+      const [, frontmatter, body] = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(raw);
+      const header = parse(frontmatter);
       assert.deepEqual(candidate.invocation, {
         modelInvocable: header["disable-model-invocation"] !== true,
         userInvocable: header["user-invocable"] !== false,
@@ -96,11 +97,7 @@ for (const { name: collection, source, npm_name: npmName, display_name: displayN
       assert.equal(definition.source, "bundled");
       assert.deepEqual(definition.resourceBase, candidate.resourceBase);
       assert.equal(definition.path, candidate.path);
-      assert.ok(definition.content.length > 0);
-      for (const [, link] of definition.content.matchAll(/\]\(([^)]+)\)/g)) {
-        await access(new URL(link, pathToFileURL(definition.path)));
-        await access(join(definition.resourceBase.path, link));
-      }
+      assert.equal(definition.content, body.trim());
     }
 
     const aborted = AbortSignal.abort(new Error("cancelled"));

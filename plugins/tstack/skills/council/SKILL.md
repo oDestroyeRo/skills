@@ -3,12 +3,68 @@ name: council
 description: Trigger this if the user says 'council'.
 ---
 
-Resolve this entry point to its real path before following its links.
+Generated from the bundled upstream skill with local discovery metadata. Resolve this file to its real path before following the links in this section.
 
-Read the complete [upstream skill](../../upstream/tstack/skills/council/SKILL.md) before doing the task.
+Use the [upstream skill directory](../../upstream/tstack/skills/council) as the base for relative file paths in the instructions below.
 
-Resolve `../../upstream/tstack/skills/council/SKILL.md` to its real path. Resolve the workflow's relative file references from that upstream file, so its scripts, references, and sibling skills stay together.
-
-When it names another skill, select the entry from the same collection or read the matching file in [the upstream library](../../upstream/tstack).
+When the instructions name another skill, select the entry from the same collection or read the matching file in [the upstream library](../../upstream/tstack).
 
 For harness-specific tools, delegation, models, or settings, read the [harness adapter](../../docs/harnesses.md) and apply the section for the current harness.
+
+# Council
+
+Before an audit, address outstanding PR comments, fix known issues, and run
+relevant checks. Give council the updated implementation; do not defer known
+fixes until reviews return. If the user wants to discard the implementation
+and explore new ideas, skip fixes to code being replaced.
+
+Bring in three delegates to help with the user's request, usually for review
+or feedback. Use one strong model from each of three different providers, at
+high reasoning effort. If the user's instructions name council members, use
+those. Otherwise pick the latest flagship model from each provider, for
+example Claude Opus, GPT Sol, and Gemini Pro.
+
+In T3 Code, use `orchestrator_capabilities` to resolve the models, then
+`delegate_task` to start one delegate per model in parallel. Elsewhere, use
+the harness's subagent tools. If you cannot reach three providers, or a named
+member is unavailable, report it instead of substituting.
+
+Give each delegate the request and relevant context. For review or feedback,
+keep their work read-only. Collect their responses and summarize the useful
+findings, disagreements, and recommended next steps.
+
+Do not wait idle. When a result arrives, check its findings against the code
+at once and decide what to fix while the other delegates run. Do not edit
+files while a delegate still reviews the same checkout. If the user's
+instructions mark a delegate as non-blocking, do not wait for it; treat a
+late result as feedback and do not record its score.
+
+For a code review, ask each delegate for a score out of 10.
+Count each full review pass as one round.
+A fresh review after fixes starts a new round.
+
+If the work ends in a pull request, put the results in the PR description.
+Put this section before the model and harness line at the end:
+
+```markdown
+## Council review
+
+Rounds: 2
+
+| Delegate | Round 1 | Round 2 |
+| --- | --- | --- |
+| Claude Opus | 7/10 | 9/10 |
+| GPT Sol | 8/10 | 10/10 |
+| Gemini Pro | 7/10 | 9/10 |
+```
+
+If a delegate gives no score, write `no score`. Do not invent one.
+If the PR is open, edit the description. Do not post a comment for this.
+If there is no PR, put the same results in the final reply only.
+
+If you agree with their recommendations, make the changes and request a fresh
+review after. Continue this process until all delegates are satisfied with the
+outcome.
+
+Do not let repeated reviews result in scope creep. It is your job to fight to
+keep scope limited.

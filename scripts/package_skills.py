@@ -12,7 +12,7 @@ import tempfile
 import zipfile
 
 from skills import (
-    SLUG, SkillError, copy_materialized, discover_skills, metadata, read_json,
+    SLUG, SkillError, copy_materialized, discover_skills, read_json,
     tree_hash, write_json, write_prefixed_skill, write_skill_entry,
 )
 
@@ -185,18 +185,16 @@ def populate_bundle(root, bundle, config, version, snapshot):
     source_prefix = source_id + "-"
     exported_names = {entry["name"].removeprefix(source_prefix) for entry in catalog}
     plugin_prefix = config["name"] + ":"
+    description_overrides = source.get("description_overrides", {})
     for entry in catalog:
-        original = snapshot / entry["path"]
-        original_name = entry["upstream_name"]
-        _, fields = metadata(original)
-        description = source.get("description_overrides", {}).get(original_name)
-        if description is not None:
-            fields["description"] = "description: " + json.dumps(description, ensure_ascii=False)
+        description = description_overrides.get(entry["upstream_name"])
+        description_field = "description: " + json.dumps(description, ensure_ascii=False) if description is not None else None
         export_name = entry["name"].removeprefix(source_prefix)
         short_name = export_name.removeprefix(source_prefix)
         native_name = export_name if short_name in exported_names else short_name
         entry["native_name"] = native_name
-        write_skill_entry(bundle / "skills" / native_name, bundle, entry, fields, plugin_prefix + native_name)
+        write_skill_entry(bundle / "skills" / native_name, bundle, entry, plugin_prefix + native_name,
+                          description_field=description_field)
     write_json(bundle / "catalog.json", catalog)
     shutil.copy2(root / "adapters/opencode.mjs", bundle / "opencode.mjs")
     shutil.copy2(root / "adapters/dsh.mjs", bundle / "dsh.mjs")
