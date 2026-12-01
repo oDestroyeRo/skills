@@ -91,6 +91,13 @@
     "native_name": "mobile-ads-validate"
   },
   {
+    "name": "google-google-publisher-tag-migrate-to-setconfig",
+    "source": "google",
+    "upstream_name": "google-publisher-tag-migrate-to-setconfig",
+    "path": "skills/ads/google-publisher-tag-migrate-to-setconfig/SKILL.md",
+    "native_name": "publisher-tag-migrate-to-setconfig"
+  },
+  {
     "name": "google-ima-dai-sdk",
     "source": "google",
     "upstream_name": "ima-dai-sdk",
@@ -1384,6 +1391,13 @@
     "upstream_name": "secops-investigate",
     "path": "skills/cloud/secops-investigate/SKILL.md",
     "native_name": "secops-investigate"
+  },
+  {
+    "name": "google-secops-logging-best-practices",
+    "source": "google",
+    "upstream_name": "secops-logging-best-practices",
+    "path": "skills/cloud/secops-logging-best-practices/SKILL.md",
+    "native_name": "secops-logging-best-practices"
   },
   {
     "name": "google-secops-triage",

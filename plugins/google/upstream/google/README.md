@@ -229,6 +229,7 @@ This command gives you an option to also remove obsolete skills.
   - [**Google SecOps Case Management Skill for AI Agents**](./skills/cloud/secops-cases)
   - [**Google SecOps Detection Engineering Skill**](./skills/cloud/secops-detection-engineering)
   - [**Google SecOps Incident & Entity Investigation Skill**](./skills/cloud/secops-investigate)
+  - [**Google SecOps Logging Best Practices**](./skills/cloud/secops-logging-best-practices)
   - [**Google SecOps Security Alert Triage Specialist**](./skills/cloud/secops-triage)
   - [**Google SecOps Threat Hunting Skill**](./skills/cloud/secops-hunt)
   - [**IAM Access Troubleshooter & Remediation Orchestrator on Google Cloud**](./skills/cloud/iam-helper-for-troubleshooting)
@@ -259,6 +260,7 @@ This command gives you an option to also remove obsolete skills.
   - [**Google Mobile Ads SDK - Rewarded Ads**](./skills/ads/google-mobile-ads-rewarded)
   - [**IMA DAI SDK**](./skills/ads/ima-dai-sdk)
   - [**IMA SDK client-side**](./skills/ads/ima-sdk-client-side)
+  - [**Migrate Google Publisher Tag configuration to setConfig and getConfig**](./skills/ads/google-publisher-tag-migrate-to-setconfig)
   - [**Validate Google Mobile Ads SDK Integration**](./skills/ads/google-mobile-ads-validate)
 - **Others**
   - [**Getting Started with Google Analytics Admin API**](./skills/analytics/google-analytics-admin-api-basics)

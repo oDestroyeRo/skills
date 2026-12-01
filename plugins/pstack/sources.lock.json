@@ -5,8 +5,8 @@
       "repository": "https://github.com/cursor/plugins.git",
       "ref": "main",
       "root": "pstack",
-      "commit": "4d5593ed7f5d978ab643800443aad3d8c131d289",
-      "sha256": "70924a466616fcd447486a9cf26a4d0bcbdf248cf7da183163423329e41cfebf",
+      "commit": "43fc4fd50d73f4f32cca95cf8563a4c7b24b80c9",
+      "sha256": "473e8ee61ee4dee3124a5ba163301a4ccd851365b579436e739c478853464f27",
       "exclude_paths": [
         ".gitignore"
       ]
