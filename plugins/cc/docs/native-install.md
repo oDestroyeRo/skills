@@ -164,7 +164,11 @@ agy plugin list
 
 The release package includes the Antigravity manifest and prefixed skills such as `/pstack-how`. Use the prefixed names when collections share a short name. Install the newer release to update the plugin. For scheduled refresh, use the folder installer with `--agent antigravity`. See [Antigravity's plugin guide](https://antigravity.google/docs/build-plugins).
 
+Folder installs use `~/.gemini/config/skills` globally and `.agents/skills` in a project. For older IDEs, pass `--directory` with `~/.gemini/antigravity/skills` or the project's `.agent/skills`. If a client skips symlinks, add the absolute path to the directory containing the real entries (for example, the checkout's `.cache/skill-files/pstack/`) to `~/.gemini/config/skills.json`. Use the schema for your client version. [Antigravity discovery](https://antigravity.google/docs/customization-discovery).
+
 ## DeepSeek Harness
+
+For folder installs, project `.dsh/skills` and global `~/.dsh/skills` take precedence over the corresponding `.agents/skills` directories. If you use a custom `DSH_HOME`, pass `--directory "$DSH_HOME/skills"` to the folder installer.
 
 Install the Git subdirectory bundles you want into a DeepSeek Harness profile (such as `web`, `headless`, `sdk`, `acp`, or a custom profile name; requires `pnpm` on `PATH`):
 
@@ -205,5 +209,7 @@ T3's provider integration determines native plugin discovery. If it does not exp
 ```sh
 python3 scripts/skills.py install --agent t3 --global
 ```
+
+The global T3 profile also links skills into `~/.gemini/antigravity-cli/skills` for Antigravity CLI. The provider discovery paths are documented in T3's [Antigravity](https://github.com/pingdotgg/t3code/blob/61c3794c32b0eeebfac09add43e403618c65d2d7/apps/server/src/provider/Drivers/AntigravitySkills.ts) and [Claude Code](https://github.com/pingdotgg/t3code/blob/61c3794c32b0eeebfac09add43e403618c65d2d7/apps/server/src/provider/Drivers/ClaudeSkills.ts) sources.
 
 Keep the [T3 runtime adapter](harnesses.md#t3-code) for delegation and model settings, and read the [tstack runtime requirements](harnesses.md#tstack-workflows) before invoking its PR workflows. The folder installer links into the checkout's generated skill cache. If you linked skills from an older checkout, run `git pull --ff-only` before `python3 scripts/skills.py update` to refresh the saved links using the new installer. Custom collections use their own source and plugin entries.
