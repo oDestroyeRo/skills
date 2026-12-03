@@ -5,8 +5,8 @@
       "repository": "https://github.com/anthropics/skills.git",
       "ref": "main",
       "root": ".",
-      "commit": "ca45fc496a3436251f191354091d557da31c15b5",
-      "sha256": "0fbeebe9904a821ce477beec5ca50aee93f62c64ccbb1b770f971874c2b835fc",
+      "commit": "6e83444ffacecd38b93d1be8381967de84a427f6",
+      "sha256": "28a994ba61f12eacf45d5377046525e2c046d35a87915a6364866cfdf82f7911",
       "exclude_paths": [],
       "license_filter": {
         "file": "LICENSE.txt",

@@ -7,8 +7,8 @@ description: >-
   migrations, rightsizing reservations, evaluating logical vs. physical storage,
   designing table partitioning/clustering, generating table DDL, migrating
   unpartitioned tables, managing partition expiration, optimizing individual SQL
-  queries, or evaluating acceleration structures (search indexes, materialized
-  views, BI Engine).
+  queries, including MERGE statements, or evaluating acceleration structures
+  (search indexes, materialized views, BI Engine).
 
   Do not use for raw usage reporting (use bigquery-observability), query
   execution plan analysis, error troubleshooting, or diagnosing why a specific
