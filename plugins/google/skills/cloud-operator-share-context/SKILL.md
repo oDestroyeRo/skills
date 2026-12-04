@@ -3,13 +3,14 @@ name: cloud-operator-share-context
 description: >-
   Shares Google Cloud operating context the user or their team already have —
   environments, projects, services and regions, product preferences, best
-  practices, architecture guidance, runbooks — found in agent instruction
-  files, local memory, skills and workflows, and the repository's GCP docs,
-  with the operator agent's memory after the user reviews the list. Use when
-  the user runs this skill, accepts the cloud-operator or cloud-operator-setup
+  practices, architecture guidance, runbooks — found in agent instruction files,
+  local memory, skills and workflows, and the repository's Google Cloud docs,
+  with the operator agent's memory after the user reviews the list. Use when the
+  user runs this skill, accepts the cloud-operator or cloud-operator-setup
   skill's offer to share their existing Google Cloud context, or asks to share,
-  import or save that context or a GCP fact for the operator agent. Don't use
-  for ordinary GCP requests, which go to the cloud-operator skill.
+  import or save that context or a Google Cloud fact for the operator agent.
+  Don't use for ordinary Google Cloud requests, which go to the cloud-operator
+  skill.
 ---
 
 Resolve this entry point to its real path before following its links.

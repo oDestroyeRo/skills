@@ -5,8 +5,8 @@
       "repository": "https://github.com/mattpocock/skills.git",
       "ref": "main",
       "root": ".",
-      "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643",
-      "sha256": "c4c9622621867f35b30e07e7c7cf5cf6b07b39035638218cb262adff0fa55f2a",
+      "commit": "58af1d77d729302e277e034758973e42561a63f8",
+      "sha256": "ebdf21c49bdb2700b4b9586c18d8fd6d7393f2fece5e7e1847bc0a39a82eb402",
       "exclude_paths": [
         ".agents",
         ".changeset",
@@ -28,8 +28,8 @@
       "repository": "https://github.com/cursor/plugins.git",
       "ref": "main",
       "root": "pstack",
-      "commit": "43fc4fd50d73f4f32cca95cf8563a4c7b24b80c9",
-      "sha256": "473e8ee61ee4dee3124a5ba163301a4ccd851365b579436e739c478853464f27",
+      "commit": "aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb",
+      "sha256": "8fb879fffaaae3ef8539ee4f8ccc733806f1c6e32ded3a48cf4fe4bcf4c47b6d",
       "exclude_paths": [
         ".gitignore"
       ]
@@ -38,8 +38,8 @@
       "repository": "https://github.com/t3dotgg/tstack.git",
       "ref": "main",
       "root": ".",
-      "commit": "11e37a74d0a6868c121cd0910ab2b3bd9873b92a",
-      "sha256": "c77de62f0b1ce2d8c4d557bfcaf2337fb29d2a7d90213248e726661b470fba77",
+      "commit": "2b470e969b7a34a56a1c602d30539fcecba0efa5",
+      "sha256": "e02b5440ef045305d2ed9064aedbf9ad5757ea4e1a7482dea9bb18b2d5b5f025",
       "exclude_paths": []
     },
     "anthropic": {
@@ -108,8 +108,8 @@
       "repository": "https://github.com/google/skills.git",
       "ref": "main",
       "root": ".",
-      "commit": "603dd1798b94a7baab1c7b65cd214d9857ed6498",
-      "sha256": "d2197f40ef2e3a5f30a864ac44243483557355a81cc9254c57849cb4b4966a8b",
+      "commit": "070438eb823484675d5a01b82fe2f5f7c042dd2a",
+      "sha256": "68a16c1b2c07718c2febbf1efd7b5e10e30c6426c34b309fb9c9e87bbb0b35f4",
       "exclude_paths": [
         ".agents",
         ".claude-plugin",
@@ -136,8 +136,8 @@
       "repository": "https://github.com/microsoft/postgres-skills.git",
       "ref": "main",
       "root": ".",
-      "commit": "b7908c0b53b2a292fb8286d4d4bdba7ea4690291",
-      "sha256": "129229de6dacdcad312876f2f9e57f09c9dae22f4ecee505cae1bd42a6567791",
+      "commit": "eb191ef09bc0a71c64a3916e5ac9f094021e1c7e",
+      "sha256": "20b915717e7ca471b47247455ecf4689ef3fb3780560950a6adb3e77f02fcbf7",
       "exclude_paths": [
         ".agents",
         ".claude-plugin",

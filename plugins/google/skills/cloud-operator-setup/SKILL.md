@@ -6,10 +6,10 @@ description: >-
   creates the agent, saves the organization (and the project, if any), and
   offers to share the user's existing Google Cloud operating context with the
   operator agent's memory. Use when the user runs this skill, asks to set up
-  Cloud Operator or their operator agent (also in a named organization, but not
-  for the whole organization as its administrator), asks to create their agent,
-  or chooses setup when the cloud-operator skill asks. Don't use for ordinary
-  GCP requests or installing gcloud.
+  Google Cloud operator or their operator agent (also in a named organization,
+  but not for the whole organization as its administrator), asks to create their
+  agent, or chooses setup when the cloud-operator skill asks. Don't use for
+  ordinary Google Cloud requests or installing gcloud.
 ---
 
 Resolve this entry point to its real path before following its links.

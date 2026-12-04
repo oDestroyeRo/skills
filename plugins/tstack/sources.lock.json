@@ -5,8 +5,8 @@
       "repository": "https://github.com/t3dotgg/tstack.git",
       "ref": "main",
       "root": ".",
-      "commit": "11e37a74d0a6868c121cd0910ab2b3bd9873b92a",
-      "sha256": "c77de62f0b1ce2d8c4d557bfcaf2337fb29d2a7d90213248e726661b470fba77",
+      "commit": "2b470e969b7a34a56a1c602d30539fcecba0efa5",
+      "sha256": "e02b5440ef045305d2ed9064aedbf9ad5757ea4e1a7482dea9bb18b2d5b5f025",
       "exclude_paths": []
     }
   }

@@ -1,7 +1,7 @@
 ---
 name: gke-cluster-autoscaler
 description: >-
-  Trigger on mention of GKE cluster autoscaler, node autoscaling, node pool auto-creation / node auto-provisioning. Provides guidance on enabling and optimizing cluster autoscaler, best practices, and troubleshooting issues such as nodes not scaling up or down, zonal stockouts, or capacity buffers. Do not use for ComputeClass-specific YAML generation or priority configuration (defer to gke-compute-classes skill).
+  Trigger on mention of GKE Cluster Autoscaler, node autoscaling, node pool auto-creation / node auto-provisioning, Cluster Autoscaler visibility logs (`cluster-autoscaler-visibility`, `noScaleUp`, `no.scale.up.in.backoff`, `noScaleDown`), Cloud Monitoring autoscaler metrics (`kubernetes.io/autoscaler/*`, `*_per_ccc`, `k8s_entity`, `metric.labels.reason`), scale-up backoff cooldown timers, `CapacityQuota`, or `CapacityBuffer`. Provides guidance on enabling and optimizing Cluster Autoscaler, best practices, and troubleshooting nodes not scaling up or down, zonal stockouts, backoff durations, and capacity buffers. Do not use for ComputeClass YAML generation or priority ladder authoring (defer to gke-compute-classes skill).
 ---
 
 Resolve this entry point to its real path before following its links.

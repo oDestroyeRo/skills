@@ -1,6 +1,6 @@
 ---
 name: pg-graph
-description: "Graph database skills for Apache AGE on PostgreSQL. Covers the full lifecycle: deriving an ontology from structured or unstructured data with a human feedback loop, building the graph, and querying it with openCypher, natural language to Cypher, and graph augmented retrieval."
+description: "Graph database skills for Apache AGE on PostgreSQL. Covers ontology derivation, graph construction, openCypher, GraphRAG, and guided Neo4j migration with readiness assessment, pilot, resumable AGEFreighter loading, user-approved Cypher translation, verification, cutover, and rollback for Azure Database for PostgreSQL or Azure HorizonDB."
 ---
 
 Resolve this entry point to its real path before following its links.

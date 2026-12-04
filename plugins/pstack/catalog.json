@@ -133,6 +133,13 @@
     "native_name": "no-comments"
   },
   {
+    "name": "pstack-no-prose",
+    "source": "pstack",
+    "upstream_name": "no-prose",
+    "path": "skills/no-prose/SKILL.md",
+    "native_name": "no-prose"
+  },
+  {
     "name": "pstack-poteto-help",
     "source": "pstack",
     "upstream_name": "poteto-help",

@@ -7,6 +7,13 @@
     "native_name": "babysit-pr"
   },
   {
+    "name": "tstack-catch-up",
+    "source": "tstack",
+    "upstream_name": "catch-up",
+    "path": "skills/catch-up/SKILL.md",
+    "native_name": "catch-up"
+  },
+  {
     "name": "tstack-council",
     "source": "tstack",
     "upstream_name": "council",
