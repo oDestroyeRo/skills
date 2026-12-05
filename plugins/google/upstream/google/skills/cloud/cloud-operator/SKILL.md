@@ -1,7 +1,7 @@
 ---
 name: cloud-operator
 metadata:
-  version: "1.8.0"
+  version: "1.10.0"
   publisher: google
   category: CloudInfrastructureAndServices
 description: >-
@@ -146,16 +146,17 @@ search for the answer meanwhile):
    works in: find its organization as above.
 5. **Once, after answering that first request:** if the
    `cloud-operator-share-context` skill is available, you don't remember a
-   "Google Cloud operator context: shared on" or "declined on" note, and
-   `cloud-operator-setup` hasn't already offered in this conversation, offer to
-   scan local memory, agent instruction files, skills and workflows, and the
-   repository's Google Cloud docs for context the user or their team already
-   have about operating in Google Cloud — environments, projects, product
-   preferences, best practices, architecture guidance, runbooks — and share it
-   with the operator's memory. Say that they can also ask for it later. If they
-   agree, use the `cloud-operator-share-context` skill. If they decline,
-   remember "Google Cloud operator context: declined on {date}". If they don't
-   answer, remember nothing, so that you offer again in a later conversation.
+   "Google Cloud operator context: shared on", "declined on" or "memory off on"
+   note, and `cloud-operator-setup` hasn't already offered in this
+   conversation, offer to scan local memory, agent instruction files, skills
+   and workflows, and the repository's Google Cloud docs for context the user
+   or their team already have about operating in Google Cloud — environments,
+   projects, product preferences, best practices, architecture guidance,
+   runbooks — and share it with the operator's memory (noting it needs agent
+   memory turned on, and that they can also ask later). If they agree, use the
+   `cloud-operator-share-context` skill. If they decline, remember "Google
+   Cloud operator context: declined on {date}". If they don't answer, remember
+   nothing, so that you offer again in a later conversation.
 
 A user can use only agents they own; there are no shared or team agents. If
 they name another agent they own, take `locations/{location}/agents/{agent_id}`
@@ -354,7 +355,13 @@ Make one call per logical request. If a call fails, see
   us-east1"), tell the operator via `ask_cloud_operator` right away ("Remember
   this preference for future sessions: …") so its memory has it, and relay its
   confirmation in one line. The operator keeps it for that agent, in that
-  organization. Don't resend preferences otherwise.
+  organization. Don't resend preferences otherwise. If it replies that its
+  memory is turned off, it kept nothing: remember "Google Cloud operator
+  context: memory off on {date}", tell the user to tick **Turn on memory** and
+  click **Save** at
+  `https://console.cloud.google.com/autocloud/agent/edit?organizationId={org_id}`
+  (**Gemini** > **Customize**), and send the preference again in a new session
+  (no `contextId`) once they say it's on.
 
 ## Troubleshooting
 
@@ -412,12 +419,12 @@ has no access there: that's why step 3 checks the organization first.
 |---|---|---|
 | "personal operator agent … has not been initialized yet", or `agent "…/agents/{id}" not found` for a call without an `agentId` | The user has no operator agent in that organization, or Google Cloud operator is turned off there | Offer to set one up or use another organization ([If the user has no operator agent yet](#if-the-user-has-no-operator-agent-yet)). |
 | `agent "…/agents/{id}" not found` for a call with an `agentId` | That agent isn't in that organization, or the ID is wrong | Check the agent ID and the organization with the user. |
-| "agent … is not ready to serve yet" | The agent was just created | Wait about a minute and retry, up to 3 times. |
+| "agent … is not ready to serve yet" or "… is still being provisioned"; or, when this conversation saw the agent created or the user says they just created it, a permission error such as `Permission 'aiplatform.tasks.create' denied` on `…/agents/{id}` or "The caller does not have permission" | The new agent isn't ready yet: usually a few minutes, up to about 15 for the first agent in an organization | Expected, so don't send the user to an administrator. Retry every 30–60 seconds until about 15 minutes after creation. Tell the user when you start waiting and roughly how long it can take, then only when the status changes or about every 5 minutes — not on every attempt. Measure the 15 minutes from when the agent was created, not from your first retry. Offer the other available skills meanwhile. After that, a permission error is an access problem ("The caller does not have permission" below). For such a permission error, if you do not know when the agent was created, ask the user whether they just created it rather than assuming either way; if they did not, treat the error as an access problem too. |
 | "This method is not available in this project." (`RUN_NOT_ALLOWED`) from a call that set `project` | Google Cloud operator doesn't take project-level calls; this says nothing about the organization | Don't retry with `project`, and don't remember that Google Cloud operator isn't available. Tell the user in one line that Google Cloud operator works per organization, find the project's organization ([Organization and agent](#organization-and-agent)), and send the request again with `organization`, naming the project in `userQuery`. |
-| "This method is not available in this project." (`RUN_NOT_ALLOWED`) from a call that set `organization` | Google Cloud operator isn't available for that organization yet | This check can fail intermittently, especially just after the agent is created, so retry up to 2 more times, about 30 seconds apart (3 attempts in all). If all 3 fail, tell the user Google Cloud operator isn't available for that organization yet, remember that ([When Google Cloud operator can't be used](#when-google-cloud-operator-cant-be-used)), and offer to handle the request with the other available skills. Don't retry beyond that, and don't send them to create an agent: neither helps. |
+| "This method is not available in this project." (`RUN_NOT_ALLOWED`) from a call that set `organization` | Google Cloud operator isn't available for that organization yet, or the agent was just created and isn't ready | If this conversation saw the agent created or the user says they just created it, treat this as the agent not being ready ("not ready to serve yet" above): retry every 30–60 seconds until about 15 minutes after creation, and don't remember anything. Otherwise, or if it still fails then, this check can fail intermittently, so retry up to 2 more times, about 30 seconds apart (3 attempts in all). If all 3 fail, tell the user Google Cloud operator isn't available for that organization yet, remember that ([When Google Cloud operator can't be used](#when-google-cloud-operator-cant-be-used)), and offer to handle the request with the other available skills. Don't retry beyond that, and don't send them to create an agent: neither helps. |
 | "Google Cloud operator is disabled for organization …" (`ORG_DISABLED`), or "… agents are disabled …" (`AGENTS_DISABLED`) | An administrator turned Google Cloud operator off for the organization, or hasn't turned it on | Tell the user, and use the `cloud-operator-admin-setup` skill's "Coming from setup" section if it's installed (case: turned off) (an administrator can turn it on; anyone else gets a message for their administrator). Without it, an administrator turns it on at `https://console.cloud.google.com/gemini/admin/onboarding?organizationId={org_id}`. Meanwhile, offer another organization or the other available skills. When it's on, wait about a minute and retry the request. If it stays off, remember it ([When Google Cloud operator can't be used](#when-google-cloud-operator-cant-be-used)). |
 | "agent_id must be explicitly specified when authenticating as a service account" | The credentials belong to a service account, not to the user | The user signs in with their own account: `gcloud auth application-default login`. If `GOOGLE_APPLICATION_CREDENTIALS` points to a key file, they unset it, because it overrides that sign-in. Don't offer an agent ID instead: their personal operator agent needs their own sign-in. |
-| `Permission 'geminicloudassist.agents.invoke' denied`, or "The caller does not have permission" | No access to Google Cloud operator in that organization: users get it automatically only in their own (home) organization, and only a few minutes after anyone there first uses or creates an operator agent; elsewhere an administrator grants `roles/geminicloudassist.user` | If the domain of their account (`gcloud config get-value account`) is the organization's display name (`gcloud organizations describe {org_id} --format="value(displayName)"`), or they say it's their own company's, the automatic access may not have applied yet: tell them, wait about 2 minutes, and retry, for up to about 10 minutes. Otherwise, or if that keeps failing, tell the user, and use the `cloud-operator-admin-setup` skill's "Coming from setup" section if it's installed (case: no access). Without it, tell them an administrator of that organization grants `roles/geminicloudassist.user`. Meanwhile, offer another organization or the other available skills. When access is granted, tell them it can take several minutes to apply, and retry about every 2 minutes for up to about 15 minutes before asking them to check the grant. |
+| `Permission 'geminicloudassist.agents.invoke' denied`; or "The caller does not have permission", unless the agent was just created ("not ready to serve yet" above) | No access to Google Cloud operator in that organization: users get it automatically only in their own (home) organization, and only a few minutes after anyone there first uses or creates an operator agent; elsewhere an administrator grants `roles/geminicloudassist.user` | If the domain of their account (`gcloud config get-value account`) is the organization's display name (`gcloud organizations describe {org_id} --format="value(displayName)"`), or they say it's their own company's, the automatic access may not have applied yet: tell them, wait about 2 minutes, and retry, for up to about 10 minutes. Otherwise, or if that keeps failing, tell the user, and use the `cloud-operator-admin-setup` skill's "Coming from setup" section if it's installed (case: no access). Without it, tell them an administrator of that organization grants `roles/geminicloudassist.user`. Meanwhile, offer another organization or the other available skills. When access is granted, tell them it can take several minutes to apply, and retry about every 2 minutes for up to about 15 minutes before asking them to check the grant. |
 | `Permission 'aiplatform.agents.get' denied` on a call with an `agentId` | That agent isn't theirs, or the ID is wrong | Omit `agentId` to use their own agent, and tell the user. |
 | "Consumer 'organizations/{id}' is invalid: Full ancestry … could not be found" | The organization ID is wrong | Ask the user for the numeric organization ID; if they confirm the same one, Google Cloud operator can't reach that organization: tell them, answer with the other available tools and skills, and remember it ([When Google Cloud operator can't be used](#when-google-cloud-operator-cant-be-used)). |
 | An error that personal accounts aren't supported, or the user signs in with a personal Google Account (for example @gmail.com) | Google Cloud operator doesn't support personal Google Accounts yet | Tell the user, remember it for that account ([When Google Cloud operator can't be used](#when-google-cloud-operator-cant-be-used)), and offer the other available skills. |

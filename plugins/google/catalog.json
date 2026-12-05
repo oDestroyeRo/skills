@@ -560,6 +560,13 @@
     "native_name": "compute-host-events-troubleshooting"
   },
   {
+    "name": "google-compute-log-troubleshooting",
+    "source": "google",
+    "upstream_name": "compute-log-troubleshooting",
+    "path": "skills/cloud/compute-log-troubleshooting/SKILL.md",
+    "native_name": "compute-log-troubleshooting"
+  },
+  {
     "name": "google-compute-mig-autoscaling-troubleshooting",
     "source": "google",
     "upstream_name": "compute-mig-autoscaling-troubleshooting",
@@ -1190,6 +1197,13 @@
     "native_name": "cloud-solution-event-driven-decoupling"
   },
   {
+    "name": "google-google-cloud-solution-graph-ml",
+    "source": "google",
+    "upstream_name": "google-cloud-solution-graph-ml",
+    "path": "skills/cloud/google-cloud-solution-graph-ml/SKILL.md",
+    "native_name": "cloud-solution-graph-ml"
+  },
+  {
     "name": "google-google-cloud-solution-guided-gke-ai-migration",
     "source": "google",
     "upstream_name": "google-cloud-solution-guided-gke-ai-migration",
@@ -1223,6 +1237,13 @@
     "upstream_name": "google-cloud-solution-rag-enterprise-search-gke-sqldb",
     "path": "skills/cloud/google-cloud-solution-rag-enterprise-search-gke-sqldb/SKILL.md",
     "native_name": "cloud-solution-rag-enterprise-search-gke-sqldb"
+  },
+  {
+    "name": "google-google-cloud-solution-telco-dtwin-readiness",
+    "source": "google",
+    "upstream_name": "google-cloud-solution-telco-dtwin-readiness",
+    "path": "skills/cloud/google-cloud-solution-telco-dtwin-readiness/SKILL.md",
+    "native_name": "cloud-solution-telco-dtwin-readiness"
   },
   {
     "name": "google-google-cloud-storage-basics",
@@ -1398,6 +1419,13 @@
     "upstream_name": "secops-logging-best-practices",
     "path": "skills/cloud/secops-logging-best-practices/SKILL.md",
     "native_name": "secops-logging-best-practices"
+  },
+  {
+    "name": "google-secops-siem-data-architecture",
+    "source": "google",
+    "upstream_name": "secops-siem-data-architecture",
+    "path": "skills/cloud/secops-siem-data-architecture/SKILL.md",
+    "native_name": "secops-siem-data-architecture"
   },
   {
     "name": "google-secops-triage",

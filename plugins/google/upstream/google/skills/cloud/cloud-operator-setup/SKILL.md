@@ -1,7 +1,7 @@
 ---
 name: cloud-operator-setup
 metadata:
-  version: "1.8.0"
+  version: "1.10.0"
   publisher: google
   category: CloudInfrastructureAndServices
 description: >-
@@ -127,15 +127,25 @@ is optional: use one only to find its organization.
         `https://console.cloud.google.com/autocloud/agent/create?organizationId={org_id}`,
         click **Get started** to accept the preview terms, choose whether to
         allow data sharing (it's optional), click **Create agent**, and wait
-        until it shows **Launch agent** (up to 5 minutes). If the page asks to
-        enable Gemini for the organization, says to contact an administrator,
-        or shows a permission error, see
+        until it shows **Launch agent** (up to 5 minutes). A new agent starts
+        with memory off, and sharing context with it needs memory on: to turn
+        it on, they tick **Turn on memory** and click **Save** at
+        `https://console.cloud.google.com/autocloud/agent/edit?organizationId={org_id}`
+        (**Gemini** > **Customize**). If the create page asks to enable Gemini
+        for the organization, says to contact an administrator, or shows a
+        permission error, see
         [Turned off or no access](#turned-off-or-no-access). If it shows "URL
         not found", see [Other errors](#other-errors).
 
-     Once the agent exists, run the check call above (waiting about a minute
-     and retrying up to 3 times if the new agent isn't ready yet). If the user
-     was setting up for a request, send that request again afterwards.
+     When creation starts, tell the user briefly what to expect: a new agent
+     usually answers within a few minutes, but the first agent in an
+     organization can take up to about 15 minutes; "permission denied",
+     "still being provisioned" or a slow answer until then is expected; and
+     they can tell you when it loads, so that you check right away.
+
+     Once the agent exists, run the check call above, retrying while the new
+     agent isn't ready yet (see [Troubleshooting](#troubleshooting)). If the
+     user was setting up for a request, send that request again afterwards.
    - If the check call fails with `Permission 'geminicloudassist.agents.invoke'
      denied`, `ORG_DISABLED` or `AGENTS_DISABLED`, see
      [Turned off or no access](#turned-off-or-no-access). If it fails with
@@ -151,13 +161,14 @@ is optional: use one only to find its organization.
    their own), and tell the user the operator works, with the organization, the
    project if any, and the agent. In that same reply, if the
    `cloud-operator-share-context` skill is available and you don't remember a
-   "Google Cloud operator context: shared on" or "declined on" note, ask in one
-   line whether to scan agent instruction files, local memory, skills and
-   workflows, and the repository's Google Cloud docs for context they or their
-   team already have about operating in Google Cloud (environments, projects,
-   product preferences, best practices, architecture guidance, runbooks) and
-   share it with the operator agent's memory — noting they'll see the list
-   first. Read nothing else until they agree.
+   "Google Cloud operator context: shared on", "declined on" or "memory off on"
+   note, ask in one line whether to scan agent instruction files, local memory,
+   skills and workflows, and the repository's Google Cloud docs for context
+   they or their team already have about operating in Google Cloud
+   (environments, projects, product preferences, best practices, architecture
+   guidance, runbooks) and share it with the operator agent's memory — noting
+   they'll see the list first, and that it needs memory turned on for their
+   agent. Read nothing else until they agree.
    - **Yes:** run `cloud-operator-share-context` (from its collection step).
    - **No:** remember "Google Cloud operator context: declined on {date}", and
      don't offer again in this conversation.
@@ -264,10 +275,10 @@ organization {org_id} (RUN_NOT_ALLOWED with organization), {date}": the
 | Error | Likely cause | What to do |
 | --- | --- | --- |
 | "… can only be created with an end-user credential" (`USER_CREDENTIAL_REQUIRED`), or "agent_id must be explicitly specified when authenticating as a service account" | The credentials belong to a service account, not to the user | The user signs in with their own account: `gcloud auth application-default login`. If `GOOGLE_APPLICATION_CREDENTIALS` points to a key file, they unset it, because it overrides that sign-in. |
-| A permission error when creating the agent, or "The caller does not have permission" | The account can't create or use an operator agent in that organization | See [Turned off or no access](#turned-off-or-no-access). |
-| "agent … is not ready to serve yet" | The agent was just created | Wait about a minute and retry the check call, up to 3 times. |
+| "agent … is not ready to serve yet" or "… is still being provisioned"; or, when this conversation saw the agent created or the user says they just created it, a permission error such as `Permission 'aiplatform.tasks.create' denied` on `…/agents/{id}` or "The caller does not have permission" | The new agent isn't ready yet | Expected, so don't send the user to an administrator. Retry the check call every 30–60 seconds until about 15 minutes after creation. Tell the user when you start waiting and roughly how long it can take (step 2), and that they can ask you to check at any time, then only when the status changes or about every 5 minutes — not on every attempt. Measure the 15 minutes from when the agent was created, not from your first retry. After that, a permission error is an access problem (the row below). For such a permission error, if you do not know when the agent was created, ask the user whether they just created it rather than assuming either way; if they did not, treat the error as an access problem too. |
+| A permission error when creating the agent; or "The caller does not have permission", unless the agent was just created (the row above) | The account can't create or use an operator agent in that organization | See [Turned off or no access](#turned-off-or-no-access). |
 | "This method is not available in this project." (`RUN_NOT_ALLOWED`) from a call that set `project` | Google Cloud operator doesn't take project-level calls; this says nothing about the organization | Don't retry with `project`, and don't remember that Google Cloud operator isn't available. Make the check call again with `organization` set to the project's organization. |
-| "This method is not available in this project." (`RUN_NOT_ALLOWED`) from a call that set `organization` | Google Cloud operator isn't available for that organization yet | This check can fail intermittently, especially just after the agent is created, so retry up to 2 more times, about 30 seconds apart (3 attempts in all). If all 3 fail, tell the user Google Cloud operator isn't available for that organization yet, remember it, and don't send them to create an agent. |
+| "This method is not available in this project." (`RUN_NOT_ALLOWED`) from a call that set `organization` | Google Cloud operator isn't available for that organization yet, or the agent was just created and isn't ready | If this conversation saw the agent created or the user says they just created it, treat this as the agent not being ready ("not ready to serve yet" above): retry the check call every 30–60 seconds until about 15 minutes after creation, and don't remember anything. Otherwise, or if it still fails then, this check can fail intermittently, so retry up to 2 more times, about 30 seconds apart (3 attempts in all). If all 3 fail, tell the user Google Cloud operator isn't available for that organization yet, remember it, and don't send them to create an agent. |
 | The console's agent creation page shows "URL not found" | Either the account can't read the organization (`resourcemanager.organizations.get`), so the console can't tell that Google Cloud operator is available there (usually an account from another domain), or Google Cloud operator isn't available for that organization | First check that the page's `organizationId` is the organization from step 1, and that the browser is signed in with the same account as `gcloud` (`gcloud config get-value account`). If both are right, check whether the organization appears in `gcloud organizations list`. Without a working gcloud (not installed, not signed in, or the list command fails), don't treat that as an unlisted organization: ask whether they can open the organization in the console's project picker, and if they can't tell, explain both causes. If it doesn't appear in a listing that worked, or they can't open it in the console, the account can't read it: tell the user that an administrator of the organization can grant them the Organization Viewer role (`roles/resourcemanager.organizationViewer`) on the organization (`gcloud organizations add-iam-policy-binding {org_id} --member="user:{email}" --role="roles/resourcemanager.organizationViewer" --condition=None`), then reload the page. Don't run it unless the user says they're an administrator of the organization and asks you to. If the organization is listed, the account can already read it, so that role won't help: tell the user Google Cloud operator isn't available for that organization yet, remember it, and don't send them back to the page. |
 | "Google Cloud operator is disabled for organization …" (`ORG_DISABLED`), or "… agents are disabled …" (`AGENTS_DISABLED`) | An administrator turned Google Cloud operator off for the organization, or hasn't turned it on | See [Turned off or no access](#turned-off-or-no-access). |
 | "Permission denied on resource project {id}" | If `{id}` is the organization ID, `organization` was sent without the `organizations/` prefix. Otherwise the project ID is wrong, or the account can't see the project | Send `organizations/{org_id}`, or check the project ID with the user. |

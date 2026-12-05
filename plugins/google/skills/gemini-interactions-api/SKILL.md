@@ -1,6 +1,15 @@
 ---
 name: gemini-interactions-api
-description: Guides the usage of Gemini Interactions API on Gemini Enterprise Agent Platform. Use when the user wants to use the stateful, server-managed Interactions API for multi-turn conversations, background execution, streaming, structured output, and function calling on the Agent Platform.
+description: >-
+  Guides usage of the stateful, server-managed Gemini Interactions API on
+  Gemini platform. Use for multi-turn conversations
+  (`previous_interaction_id`), multi-model Planner + Executor orchestration,
+  background execution, Long Decode continuation, streaming, structured output,
+  function calling, and Managed Agents (`antigravity-preview-09-2026`,
+  `deep-research-preview-04-2026`). Don't use for stateless `generate_content`,
+  embeddings, Veo/Nano Banana/TTS, batch, or model tuning (gemini-api), Managed
+  Agent CRUD (gemini-agents-api), or raw BidiGenerateContent WebSockets
+  (gemini-live-api).
 ---
 
 Resolve this entry point to its real path before following its links.

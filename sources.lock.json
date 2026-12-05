@@ -5,8 +5,8 @@
       "repository": "https://github.com/mattpocock/skills.git",
       "ref": "main",
       "root": ".",
-      "commit": "58af1d77d729302e277e034758973e42561a63f8",
-      "sha256": "ebdf21c49bdb2700b4b9586c18d8fd6d7393f2fece5e7e1847bc0a39a82eb402",
+      "commit": "4536c43243015826ff5a107fa6379f3f2419ae6c",
+      "sha256": "a72f1791675453392345fcb4d1266a05c7e67d28ffcf5c209b25eb56e1cb6898",
       "exclude_paths": [
         ".agents",
         ".changeset",
@@ -38,16 +38,16 @@
       "repository": "https://github.com/t3dotgg/tstack.git",
       "ref": "main",
       "root": ".",
-      "commit": "2b470e969b7a34a56a1c602d30539fcecba0efa5",
-      "sha256": "e02b5440ef045305d2ed9064aedbf9ad5757ea4e1a7482dea9bb18b2d5b5f025",
+      "commit": "1a1d7b076a633d31a33b2f3b984b7f9a9351246d",
+      "sha256": "c051d2f83f963a44e288103d88ff837286ed827589bd33656504c26fbc83b273",
       "exclude_paths": []
     },
     "anthropic": {
       "repository": "https://github.com/anthropics/skills.git",
       "ref": "main",
       "root": ".",
-      "commit": "6e83444ffacecd38b93d1be8381967de84a427f6",
-      "sha256": "28a994ba61f12eacf45d5377046525e2c046d35a87915a6364866cfdf82f7911",
+      "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+      "sha256": "2cea9a7f3f662d1d8d36ca7c3b5eb4ab47eb8a769331de53a75d045e94eb835d",
       "exclude_paths": [],
       "license_filter": {
         "file": "LICENSE.txt",
@@ -108,8 +108,8 @@
       "repository": "https://github.com/google/skills.git",
       "ref": "main",
       "root": ".",
-      "commit": "070438eb823484675d5a01b82fe2f5f7c042dd2a",
-      "sha256": "68a16c1b2c07718c2febbf1efd7b5e10e30c6426c34b309fb9c9e87bbb0b35f4",
+      "commit": "751b947a5749b27eb3d2b8bcd1aa4bdb6fa0f426",
+      "sha256": "07c9b35fff5980b1b6e881ab532f6379a21c6d3c12da86f03dfda49b3b649ecc",
       "exclude_paths": [
         ".agents",
         ".claude-plugin",
