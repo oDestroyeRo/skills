@@ -1,14 +1,17 @@
 ---
 name: cloud-networking-observability
 description: >-
-  Investigates Google Cloud networking issues by analyzing Google Cloud logs,
-  metrics, and control-plane diagnostics. Use when troubleshooting Cloud Load
-  Balancing, VPC Flow Logs (traffic analysis, packet drops, Private Service
-  Connect, serverless egress, or cost estimation), Firewall Rules Logging,
-  Cloud NAT, Cloud IDS and Firewall Threat Logs, Cloud VPN tunnels and metrics,
-  Cloud Router BGP sessions and route policies, network latency/RTT, or Network
-  Management Connectivity Tests. Don't use for generic VM administration or
-  non-networking tasks.
+  Investigates Google Cloud networking issues using Google Cloud logs, metrics,
+  and control-plane diagnostics. Use when troubleshooting Cloud Load Balancing,
+  Google Cloud Armor, Cloud NGFW policies, Secure Web Proxy and TLS inspection,
+  VPC Flow Logs, Private Service Connect (PSC endpoints, service attachments,
+  NAT subnets, global access), VPC routing, Policy-Based Routes, Private Google
+  Access, VPC Network Peering, Shared VPC, Cloud NAT, Network Connectivity
+  Center (NCC), VPC firewall rules and logging, Cloud IDS and threat logs, Cloud
+  VPN, Cloud Router BGP, Path MTU blackholes, guest OS connectivity bisection,
+  latency/RTT, or Connectivity Tests. Don't use for standalone VM or guest OS
+  administration unrelated to Google Cloud connectivity, or non-networking
+  tasks.
 ---
 
 Resolve this entry point to its real path before following its links.
