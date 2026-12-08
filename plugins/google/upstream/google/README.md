@@ -67,6 +67,7 @@ This command gives you an option to also remove obsolete skills.
   - [**API Gateway Remote MCP Server (Public Preview)**](./skills/cloud/api-gateway-mcp-server)
   - [**Apigee as an Agent Gateway Service Extension**](./skills/cloud/apigee-agent-gateway-governance)
   - [**BigQuery AI & ML**](./skills/cloud/bigquery-ai-ml)
+  - [**Discover Google Cloud ML Diagnostics Runs**](./skills/cloud/mldiagnostics-mlrun-discovery)
   - [**Gemini API in Gemini platform**](./skills/cloud/gemini-api)
   - [**Gemini Enterprise Agent Platform - Managed Agents API Skill**](./skills/cloud/gemini-agents-api)
   - [**Gemini Interactions API Skill**](./skills/cloud/gemini-interactions-api)
@@ -80,6 +81,7 @@ This command gives you an option to also remove obsolete skills.
   - [**LiveAPI Service Skill**](./skills/cloud/gemini-live-api)
   - [**Migrating from Gemini API in AI Studio to Agent Platform**](./skills/cloud/agent-platform-migrate-from-ai-studio)
   - [**Pathways on Cloud Workload Debugging Skill**](./skills/cloud/pathways-workload)
+  - [**Set Up Google Cloud ML Diagnostics Infrastructure**](./skills/cloud/mldiagnostics-infra-setup)
   - [**Skill Registry**](./skills/cloud/agent-platform-skill-registry)
 - **Infrastructure**
   - [**Cloud Network Insights**](./skills/cloud/cloud-network-insights)
@@ -191,6 +193,8 @@ This command gives you an option to also remove obsolete skills.
   - [**Application Integration Authoring**](./skills/cloud/application-integration-authoring)
   - [**Application Integration Basics**](./skills/cloud/application-integration-basics)
   - [**Application Integration Troubleshooting**](./skills/cloud/application-integration-troubleshooting)
+  - [**Integration Connectors Network Troubleshooting**](./skills/cloud/integration-connectors-network-troubleshooting)
+  - [**Integration Connectors Troubleshooting**](./skills/cloud/integration-connectors-troubleshooting)
   - [**Migrate Legacy Codebases to Safe Rust**](./skills/developers/migrate-to-rust)
 - **Management tools**
   - [**Cloud Logging Finops**](./skills/cloud/cloud-logging-finops)

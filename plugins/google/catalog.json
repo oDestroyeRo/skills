@@ -1351,6 +1351,20 @@
     "native_name": "iap-agent-platform-troubleshooting"
   },
   {
+    "name": "google-integration-connectors-network-troubleshooting",
+    "source": "google",
+    "upstream_name": "integration-connectors-network-troubleshooting",
+    "path": "skills/cloud/integration-connectors-network-troubleshooting/SKILL.md",
+    "native_name": "integration-connectors-network-troubleshooting"
+  },
+  {
+    "name": "google-integration-connectors-troubleshooting",
+    "source": "google",
+    "upstream_name": "integration-connectors-troubleshooting",
+    "path": "skills/cloud/integration-connectors-troubleshooting/SKILL.md",
+    "native_name": "integration-connectors-troubleshooting"
+  },
+  {
     "name": "google-managed-airflow-dag-authoring",
     "source": "google",
     "upstream_name": "managed-airflow-dag-authoring",
@@ -1377,6 +1391,20 @@
     "upstream_name": "managed-airflow-recommendations",
     "path": "skills/cloud/managed-airflow-recommendations/SKILL.md",
     "native_name": "managed-airflow-recommendations"
+  },
+  {
+    "name": "google-mldiagnostics-infra-setup",
+    "source": "google",
+    "upstream_name": "mldiagnostics-infra-setup",
+    "path": "skills/cloud/mldiagnostics-infra-setup/SKILL.md",
+    "native_name": "mldiagnostics-infra-setup"
+  },
+  {
+    "name": "google-mldiagnostics-mlrun-discovery",
+    "source": "google",
+    "upstream_name": "mldiagnostics-mlrun-discovery",
+    "path": "skills/cloud/mldiagnostics-mlrun-discovery/SKILL.md",
+    "native_name": "mldiagnostics-mlrun-discovery"
   },
   {
     "name": "google-pathways-workload",
