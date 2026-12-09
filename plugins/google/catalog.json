@@ -112,6 +112,13 @@
     "native_name": "ima-sdk-client-side"
   },
   {
+    "name": "google-ios-app-growth-developer",
+    "source": "google",
+    "upstream_name": "ios-app-growth-developer",
+    "path": "skills/ads/ios-app-growth-developer/SKILL.md",
+    "native_name": "ios-app-growth-developer"
+  },
+  {
     "name": "google-google-analytics-admin-api-basics",
     "source": "google",
     "upstream_name": "google-analytics-admin-api-basics",
