@@ -672,6 +672,13 @@
     "native_name": "developing-genkit-python"
   },
   {
+    "name": "google-earth-engine-basics",
+    "source": "google",
+    "upstream_name": "earth-engine-basics",
+    "path": "skills/cloud/earth-engine-basics/SKILL.md",
+    "native_name": "earth-engine-basics"
+  },
+  {
     "name": "google-firebase-basics",
     "source": "google",
     "upstream_name": "firebase-basics",
@@ -1400,6 +1407,13 @@
     "native_name": "managed-airflow-recommendations"
   },
   {
+    "name": "google-mldiagnostics-byo-profile",
+    "source": "google",
+    "upstream_name": "mldiagnostics-byo-profile",
+    "path": "skills/cloud/mldiagnostics-byo-profile/SKILL.md",
+    "native_name": "mldiagnostics-byo-profile"
+  },
+  {
     "name": "google-mldiagnostics-infra-setup",
     "source": "google",
     "upstream_name": "mldiagnostics-infra-setup",
@@ -1412,6 +1426,13 @@
     "upstream_name": "mldiagnostics-mlrun-discovery",
     "path": "skills/cloud/mldiagnostics-mlrun-discovery/SKILL.md",
     "native_name": "mldiagnostics-mlrun-discovery"
+  },
+  {
+    "name": "google-mldiagnostics-profile-capture",
+    "source": "google",
+    "upstream_name": "mldiagnostics-profile-capture",
+    "path": "skills/cloud/mldiagnostics-profile-capture/SKILL.md",
+    "native_name": "mldiagnostics-profile-capture"
   },
   {
     "name": "google-pathways-workload",
