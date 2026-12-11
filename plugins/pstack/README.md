@@ -2,7 +2,7 @@
 
 pstack engineering workflows and principles, with upstream updates.
 
-Version 1.0.56. This bundle contains 60 namespaced skills.
+Version 1.0.57. This bundle contains 60 namespaced skills.
 
 Install in Claude Code with `claude plugin install pstack --marketplace oDestroyeRo/skills`.
 

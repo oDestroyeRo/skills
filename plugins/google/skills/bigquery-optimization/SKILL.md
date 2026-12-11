@@ -8,7 +8,7 @@ description: >-
   designing table partitioning/clustering, generating table DDL, migrating
   unpartitioned tables, managing partition expiration, optimizing individual SQL
   queries, including MERGE statements, or evaluating acceleration structures
-  (search indexes, materialized views, BI Engine).
+  (search indexes, materialized views, BigQuery BI Engine).
 
   Do not use for raw usage reporting (use bigquery-observability), query
   execution plan analysis, error troubleshooting, or diagnosing why a specific

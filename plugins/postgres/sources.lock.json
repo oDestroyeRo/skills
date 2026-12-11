@@ -5,8 +5,8 @@
       "repository": "https://github.com/microsoft/postgres-skills.git",
       "ref": "main",
       "root": ".",
-      "commit": "eb191ef09bc0a71c64a3916e5ac9f094021e1c7e",
-      "sha256": "20b915717e7ca471b47247455ecf4689ef3fb3780560950a6adb3e77f02fcbf7",
+      "commit": "b10cde4de34568635468280fe3ac6ce4ba9f50e2",
+      "sha256": "94f1c23772c59559a2fad1edc739b9c28caa91be4ecc13ae1a812d5014637d50",
       "exclude_paths": [
         ".agents",
         ".claude-plugin",

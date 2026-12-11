@@ -1,17 +1,16 @@
 ---
 name: pathways-workload
 description: >-
-  Debugs failed, crashing or hung Pathways on Cloud workloads (JAX training or
-  inference on Cloud TPU in GKE, run as a JobSet, PathwaysJob or
-  LeaderWorkerSet). Reads Cloud Logging for every Pathways container (user
-  workload, IFRT proxy, pathways-rm, pathways-worker, colocated Python
-  sidecar), node kernel logs and GKE events, then reports the earliest real
-  error, the root cause and a fix. Use when a Pathways workload fails to start,
-  crashes, restarts or stops making progress, or shows errors such as IFRT
-  proxy connection failures, DEADLINE_EXCEEDED lost connection to peer, host
-  OOM kills, ImagePullBackOff, or JAX and Pathways version mismatches. Don't
-  use for GKE workloads that don't use Pathways, or for creating clusters or
-  deploying new Pathways workloads.
+  Debugs failed, crashing, slow, or hung Pathways on Cloud workloads (JAX
+  training or inference on Cloud TPU in GKE, run as a JobSet, PathwaysJob, or
+  LeaderWorkerSet). Use when a Pathways workload fails to start, crashes,
+  restarts, slows down, or hangs; when elastic training recovery, in-memory
+  Snapshotter restores, or Suspend-Resume with colocated Python fail; or when
+  troubleshooting IFRT proxy or ALTS handshake errors, multi-slice MXLA latency
+  spikes, DEADLINE_EXCEEDED lost connection to peer, host OOM kills, persistent
+  compilation cache errors, ImagePullBackOff, or JAX and Pathways version
+  mismatches. Don't use for GKE workloads that don't use Pathways, or for
+  creating clusters or deploying new Pathways workloads.
 ---
 
 Resolve this entry point to its real path before following its links.
