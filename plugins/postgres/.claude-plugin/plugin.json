@@ -1,6 +1,6 @@
 {
   "name": "postgres",
-  "version": "1.0.57",
+  "version": "1.0.58",
   "description": "Community mirror of Microsoft's PostgreSQL best practices and graph skills, with upstream updates.",
   "author": {
     "name": "oDestroyeRo",

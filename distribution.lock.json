@@ -1,19 +1,19 @@
 {
   "version": 2,
-  "package_version": "1.0.57",
-  "input_sha256": "6841a72fc297ef49b7cd69095ab6bfb92a831c19bc4e43d6928ab8684ac3e695",
+  "package_version": "1.0.58",
+  "input_sha256": "69dd8f5ce6db7b25245cf87f136e0c83bef3df715abbfcaa1b073539c5b32086",
   "bundle_hashes": {
-    "mattpocock": "cfd878c17c31a90a639fc24592eebd7048fdc57670ebd57d9b523de320462d12",
-    "pstack": "0342cd31a572d480f0226c324553f31ecca0891bd719544e45163ce6bfcf0bf8",
-    "tstack": "a77b8bd15ebe81c4bc02d5e89fe3d0f89b0f1f7909ad44cec41647e2575d860d",
-    "cc": "a7b2f478c0380e28c6bd2a735725bfbfadf8575f031b4022209ef8a0fc6372d9",
-    "mongodb": "ec0d6050867e12221fb6a9b87b05864d2502a7bd62c7812fa2e81d24778ee24b",
-    "google": "fe1ca5014d5754634fad13196fdcb77a6b935f8c2a22a63b6b5fecf834bb2da9",
-    "postgres": "ca4a334ddf8dca48609ab4df823c81e6554a400fff454168b174316646094a82"
+    "mattpocock": "a661782245619867bd48cc0d1800594c205b021d0b4cffc209ed1fe25cd242f0",
+    "pstack": "c57ad83bd356b146dc2c74d4864825b9cd30765fd18ef5c02d3365db8ac01954",
+    "tstack": "dee917247d048806c1d941fd898db21aa681dc3e8ef83e7f563f7df83bdd2cce",
+    "cc": "727ecfa4b7da001d9058e2f99de24a85583c0646d118440d258a0bffa2ee1c19",
+    "mongodb": "f44510c228f644266a1e119082414e90f9618909146183418cd1dbe102db1f01",
+    "google": "a8c25cc450ef2dfd14bcca12330816e2ca4b03d87d56b6bc517636684b5e7e12",
+    "postgres": "9b4c978d0a21b79404fb12c62cae7f02ea34b8ae439474ff45d653e2c159167f"
   },
   "generated_files": {
-    ".claude-plugin/marketplace.json": "01d5e4eca5b3f463f3d0d8661e86df12c74b5292fabf8a6475e7fb3785992b27",
+    ".claude-plugin/marketplace.json": "1fae62f0806cb7d2cc2ce61ce4202fc8b2532952192f7cd35be4baabba04af1a",
     ".agents/plugins/marketplace.json": "27cd0676ec0e97f9228d6271b14f309dc672b341eb85db9b06a476bd0a67d3b0",
-    "package.json": "e0005d8c613e16beff460556c6584b3066e5f7b814dba27aa7176a8e01f4e145"
+    "package.json": "31f754c3313c1a2e14d0efbb54fed4ccc928c8b0de9180e16d3873c37efdab16"
   }
 }
