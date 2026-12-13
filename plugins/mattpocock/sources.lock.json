@@ -5,8 +5,8 @@
       "repository": "https://github.com/mattpocock/skills.git",
       "ref": "main",
       "root": ".",
-      "commit": "8497ce434abe59d36dc159ef47d46b4f84912c4f",
-      "sha256": "1b8a3de65d30372590f6aaab89c9e174f0492bae6f6bb3e9cfebb81faeda3a6c",
+      "commit": "7dd7987c1ed67ba8703b93955830fc755546ec21",
+      "sha256": "2f6ea3ca4040ae40a4fd262b10d63d990852e8f1b74426a7b86550cbbe0776b5",
       "exclude_paths": [
         ".agents",
         ".changeset",
