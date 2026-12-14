@@ -581,6 +581,13 @@
     "native_name": "compute-mig-autoscaling-troubleshooting"
   },
   {
+    "name": "google-compute-mig-healthcheck-troubleshooting",
+    "source": "google",
+    "upstream_name": "compute-mig-healthcheck-troubleshooting",
+    "path": "skills/cloud/compute-mig-healthcheck-troubleshooting/SKILL.md",
+    "native_name": "compute-mig-healthcheck-troubleshooting"
+  },
+  {
     "name": "google-compute-on-demand-reservations",
     "source": "google",
     "upstream_name": "compute-on-demand-reservations",
