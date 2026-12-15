@@ -329,6 +329,13 @@
     "native_name": "assuredworkloads-frameworks-navigator"
   },
   {
+    "name": "google-assuredworkloads-violation-remediation",
+    "source": "google",
+    "upstream_name": "assuredworkloads-violation-remediation",
+    "path": "skills/cloud/assuredworkloads-violation-remediation/SKILL.md",
+    "native_name": "assuredworkloads-violation-remediation"
+  },
+  {
     "name": "google-bigquery-ai-ml",
     "source": "google",
     "upstream_name": "bigquery-ai-ml",
@@ -390,6 +397,13 @@
     "upstream_name": "bigquery-optimization",
     "path": "skills/cloud/bigquery-optimization/SKILL.md",
     "native_name": "bigquery-optimization"
+  },
+  {
+    "name": "google-bigquery-search",
+    "source": "google",
+    "upstream_name": "bigquery-search",
+    "path": "skills/cloud/bigquery-search/SKILL.md",
+    "native_name": "bigquery-search"
   },
   {
     "name": "google-bigquery-troubleshooting",
@@ -467,6 +481,13 @@
     "upstream_name": "cloud-monitoring-list-time-series-request",
     "path": "skills/cloud/cloud-monitoring-list-time-series-request/SKILL.md",
     "native_name": "cloud-monitoring-list-time-series-request"
+  },
+  {
+    "name": "google-cloud-monitoring-metric-anomaly",
+    "source": "google",
+    "upstream_name": "cloud-monitoring-metric-anomaly",
+    "path": "skills/cloud/cloud-monitoring-metric-anomaly/SKILL.md",
+    "native_name": "cloud-monitoring-metric-anomaly"
   },
   {
     "name": "google-cloud-monitoring-metric-selection",
@@ -1335,6 +1356,13 @@
     "upstream_name": "google-cloud-waf-sustainability",
     "path": "skills/cloud/google-cloud-waf-sustainability/SKILL.md",
     "native_name": "cloud-waf-sustainability"
+  },
+  {
+    "name": "google-graph-flow-gnn",
+    "source": "google",
+    "upstream_name": "graph-flow-gnn",
+    "path": "skills/cloud/graph-flow-gnn/SKILL.md",
+    "native_name": "graph-flow-gnn"
   },
   {
     "name": "google-iam-helper-for-policy-management",
