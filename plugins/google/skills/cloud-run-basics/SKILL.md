@@ -1,9 +1,12 @@
 ---
 name: cloud-run-basics
 description: >-
-  Manages Cloud Run services, jobs, and worker pools. Use when you need to deploy applications
-  responding to HTTP requests (services), run event-triggered or scheduled tasks (jobs),
-  or handle always-on pull-based background processing (worker pools).
+  Deploys and manages Cloud Run services, jobs, worker pools, and instances.
+  Use when deploying HTTP apps or functions (services), running batch or
+  scheduled tasks (jobs), running continuous pull-based workers (worker pools),
+  or launching standalone containers (instances). Don't use for Cloud Run
+  alerting policies (use cloud-run-alert-configuration), Google Kubernetes
+  Engine (GKE) clusters (use gke-basics), or Compute Engine VMs.
 ---
 
 Resolve this entry point to its real path before following its links.
