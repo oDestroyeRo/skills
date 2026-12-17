@@ -1,9 +1,7 @@
 ---
 name: developer-device-platform-basics
 description: >-
-  Provides guidance and instructions on managing remote devices on Developer Device Platform (DDP).
-  Use when reserving remote Android devices, establishing connection tunnels, checking session status, or extending/cancelling leases.
-  Don't use for iOS or local device/hardware inquiries.
+  DEPRECATED. Use the developer-device-platform-device-streaming skill instead.
 ---
 
 Resolve this entry point to its real path before following its links.

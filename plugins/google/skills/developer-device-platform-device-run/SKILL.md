@@ -9,7 +9,8 @@ description: >-
   completion and collects per-device outputs and logs. Use when running a
   binary or test suite on remote devices without an interactive connection.
   Don't use it for interactive device reservations, adb tunnels or screen
-  streaming (use developer-device-platform-basics), or for local devices.
+  streaming (use developer-device-platform-device-streaming), or for local
+  devices.
 ---
 
 Resolve this entry point to its real path before following its links.

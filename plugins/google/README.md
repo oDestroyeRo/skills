@@ -2,7 +2,7 @@
 
 Community mirror of Google's agent skills for Google products and technologies, with upstream updates.
 
-Version 1.0.62. This bundle contains 229 namespaced skills.
+Version 1.0.63. This bundle contains 231 namespaced skills.
 
 Install in Claude Code with `claude plugin install google --marketplace oDestroyeRo/skills`.
 

@@ -672,6 +672,13 @@
     "native_name": "developer-device-platform-device-run"
   },
   {
+    "name": "google-developer-device-platform-device-streaming",
+    "source": "google",
+    "upstream_name": "developer-device-platform-device-streaming",
+    "path": "skills/cloud/developer-device-platform-device-streaming/SKILL.md",
+    "native_name": "developer-device-platform-device-streaming"
+  },
+  {
     "name": "google-developing-genkit-dart",
     "source": "google",
     "upstream_name": "developing-genkit-dart",
@@ -1363,6 +1370,13 @@
     "upstream_name": "graph-flow-gnn",
     "path": "skills/cloud/graph-flow-gnn/SKILL.md",
     "native_name": "graph-flow-gnn"
+  },
+  {
+    "name": "google-iam-helper-for-code-aware-access",
+    "source": "google",
+    "upstream_name": "iam-helper-for-code-aware-access",
+    "path": "skills/cloud/iam-helper-for-code-aware-access/SKILL.md",
+    "native_name": "iam-helper-for-code-aware-access"
   },
   {
     "name": "google-iam-helper-for-policy-management",

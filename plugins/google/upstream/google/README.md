@@ -180,8 +180,8 @@ This command gives you an option to also remove obsolete skills.
 - **Developer tools**
   - [**Cloud Build Basics**](./skills/cloud/cloud-build-basics)
   - [**Cloud Deploy Pipelines**](./skills/cloud/google-cicd-release-orchestration)
-  - [**Developer Device Platform**](./skills/cloud/developer-device-platform-basics)
-  - [**Developer Device Platform: Device Run**](./skills/cloud/developer-device-platform-device-run)
+  - [**Developer Device Platform Device Run**](./skills/cloud/developer-device-platform-device-run)
+  - [**Developer Device Platform Device Streaming**](./skills/cloud/developer-device-platform-device-streaming)
   - [**gcloud CLI Skill for AI Agents**](./skills/cloud/gcloud)
   - [**Gerrit Code Review**](./skills/developers/gerrit-code-review)
   - [**Google Agents CLI Onboarding**](./skills/cloud/google-agents-cli-onboarding)
@@ -249,6 +249,7 @@ This command gives you an option to also remove obsolete skills.
   - [**Google SecOps SIEM Data Architecture**](./skills/cloud/secops-siem-data-architecture)
   - [**Google SecOps Threat Hunting Skill**](./skills/cloud/secops-hunt)
   - [**IAM Access Troubleshooter & Remediation Orchestrator on Google Cloud**](./skills/cloud/iam-helper-for-troubleshooting)
+  - [**IAM Helper for Code Aware Access**](./skills/cloud/iam-helper-for-code-aware-access)
   - [**IAM Helper for Policy Management**](./skills/cloud/iam-helper-for-policy-management)
   - [**IAM Policy Simulator (v1 Allow)**](./skills/cloud/iam-helper-for-policy-simulator)
   - [**IAP troubleshooting for Gemini Enterprise Agent Platform**](./skills/cloud/iap-agent-platform-troubleshooting)

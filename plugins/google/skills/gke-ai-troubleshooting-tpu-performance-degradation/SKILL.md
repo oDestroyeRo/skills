@@ -4,8 +4,10 @@ description: >-
   Diagnose GKE Cloud TPU training throughput drops and step-time regressions
   (15%+ TPU duty-cycle drop) using ML Diagnostics Workload Monitoring (`gcloud
   alpha mldiagnostics monitored-events` /
-  `hypercomputecluster.googleapis.com/v1alpha`) and 1-minute Cloud Monitoring
-  system metrics (`kubernetes.io/node/accelerator/*`). Distinguishes hardware
+  `hypercomputecluster.googleapis.com/v1alpha`), 1-minute Cloud Monitoring
+  system metrics (`kubernetes.io/node/accelerator/*`), and Compute Engine TPU
+  power and core throttling metrics
+  (`compute.googleapis.com/instance/tpu/accelerator/*`). Distinguishes hardware
   and network fabric throttling from workload resource bottlenecks (HBM
   capacity, host memory, or host CPU saturation). Use when TPU training
   throughput or duty cycle drops without crashing pods, when

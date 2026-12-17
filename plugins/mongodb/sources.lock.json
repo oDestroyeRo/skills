@@ -5,8 +5,8 @@
       "repository": "https://github.com/mongodb/agent-skills.git",
       "ref": "main",
       "root": ".",
-      "commit": "c9a3a60c5949869c5e637a728292c7d139cd0c79",
-      "sha256": "68c64040e2faef6372945cedc6b42dc0c94619b1f1675c91f0b1ebbc1ed88adf",
+      "commit": "8ac2ad547e92e29c2c4e4ceb692088a214e14967",
+      "sha256": "5803e74edf643b79a318f7ace3ae56d8b36f0e249bfe4eeb1ec68f78ebf122ea",
       "exclude_paths": [
         ".agents",
         ".claude-plugin",
