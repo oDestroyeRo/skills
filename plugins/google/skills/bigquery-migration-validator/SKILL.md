@@ -3,7 +3,7 @@ name: bigquery-migration-validator
 description: >-
   Validates that tables migrated to BigQuery match their source (Teradata,
   Snowflake, Oracle, Redshift, Databricks, PostgreSQL, SQL Server, MySQL,
-  MariaDB, Hive, Impala, Vertica) with the BigQuery Migration Service (BQMS)
+  MariaDB, Hive, Impala, Vertica) with the BigQuery Migration Service
   validation tool: schema and data type comparison, column aggregate
   comparison, and row-level data comparison. Use when generating or editing a
   validation config, running a validation, choosing sampling or partitioning,

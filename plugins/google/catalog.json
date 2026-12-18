@@ -308,6 +308,13 @@
     "native_name": "application-integration-troubleshooting"
   },
   {
+    "name": "google-artifact-registry-troubleshooting",
+    "source": "google",
+    "upstream_name": "artifact-registry-troubleshooting",
+    "path": "skills/cloud/artifact-registry-troubleshooting/SKILL.md",
+    "native_name": "artifact-registry-troubleshooting"
+  },
+  {
     "name": "google-assuredworkloads-environment-assessor",
     "source": "google",
     "upstream_name": "assuredworkloads-environment-assessor",
@@ -327,6 +334,13 @@
     "upstream_name": "assuredworkloads-frameworks-navigator",
     "path": "skills/cloud/assuredworkloads-frameworks-navigator/SKILL.md",
     "native_name": "assuredworkloads-frameworks-navigator"
+  },
+  {
+    "name": "google-assuredworkloads-violation-assessor",
+    "source": "google",
+    "upstream_name": "assuredworkloads-violation-assessor",
+    "path": "skills/cloud/assuredworkloads-violation-assessor/SKILL.md",
+    "native_name": "assuredworkloads-violation-assessor"
   },
   {
     "name": "google-assuredworkloads-violation-remediation",
