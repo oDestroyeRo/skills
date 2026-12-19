@@ -1,5 +1,5 @@
 ---
-name: ios-app-growth-developer
+name: ads-ios-app-promotion-developer
 description: >-
   Routes and executes native iOS deep linking, URL routing, and Google
   Analytics for Firebase (GA4F) conversion tracking tasks in Swift and
@@ -15,9 +15,9 @@ description: >-
 
 Resolve this entry point to its real path before following its links.
 
-Read the complete [upstream skill](../../upstream/google/skills/ads/ios-app-growth-developer/SKILL.md) before doing the task.
+Read the complete [upstream skill](../../upstream/google/skills/ads/google-ads-ios-app-promotion-developer/SKILL.md) before doing the task.
 
-Resolve `../../upstream/google/skills/ads/ios-app-growth-developer/SKILL.md` to its real path. Resolve the workflow's relative file references from that upstream file, so its scripts, references, and sibling skills stay together.
+Resolve `../../upstream/google/skills/ads/google-ads-ios-app-promotion-developer/SKILL.md` to its real path. Resolve the workflow's relative file references from that upstream file, so its scripts, references, and sibling skills stay together.
 
 When it names another skill, select the entry from the same collection or read the matching file in [the upstream library](../../upstream/google).
 

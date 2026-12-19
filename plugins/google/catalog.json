@@ -49,6 +49,13 @@
     "native_name": "ads-api-quickstart"
   },
   {
+    "name": "google-google-ads-ios-app-promotion-developer",
+    "source": "google",
+    "upstream_name": "google-ads-ios-app-promotion-developer",
+    "path": "skills/ads/google-ads-ios-app-promotion-developer/SKILL.md",
+    "native_name": "ads-ios-app-promotion-developer"
+  },
+  {
     "name": "google-google-mobile-ads-android-migrate-to-next-gen",
     "source": "google",
     "upstream_name": "google-mobile-ads-android-migrate-to-next-gen",
@@ -110,13 +117,6 @@
     "upstream_name": "ima-sdk-client-side",
     "path": "skills/ads/ima-sdk-client-side/SKILL.md",
     "native_name": "ima-sdk-client-side"
-  },
-  {
-    "name": "google-ios-app-growth-developer",
-    "source": "google",
-    "upstream_name": "ios-app-growth-developer",
-    "path": "skills/ads/ios-app-growth-developer/SKILL.md",
-    "native_name": "ios-app-growth-developer"
   },
   {
     "name": "google-google-analytics-admin-api-basics",

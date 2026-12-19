@@ -1,6 +1,6 @@
 {
   "name": "mongodb",
-  "version": "1.0.64",
+  "version": "1.0.65",
   "description": "Community mirror of MongoDB's query, schema, search, and Atlas skills, with upstream updates.",
   "author": {
     "name": "oDestroyeRo",
