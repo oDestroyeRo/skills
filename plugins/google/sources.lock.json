@@ -5,8 +5,8 @@
       "repository": "https://github.com/google/skills.git",
       "ref": "main",
       "root": ".",
-      "commit": "50f46fa074ee77168d1d3ea8b01bc859b33a95be",
-      "sha256": "cacb82dff2e16a8cfa54c5daa48ed0bec48a3c40cbeeef05fc984c0feced6c99",
+      "commit": "1e081a7ac3b3b7dcc75d368f6bdef2eb1ffebc89",
+      "sha256": "0c0aa2cc7bccd3d9f55ac2c0c8771bc7bbb2bb26b620bfeecb382437361a69ed",
       "exclude_paths": [
         ".agents",
         ".claude-plugin",

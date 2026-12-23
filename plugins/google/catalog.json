@@ -1498,6 +1498,13 @@
     "native_name": "mldiagnostics-profile-capture"
   },
   {
+    "name": "google-mldiagnostics-run-analysis",
+    "source": "google",
+    "upstream_name": "mldiagnostics-run-analysis",
+    "path": "skills/cloud/mldiagnostics-run-analysis/SKILL.md",
+    "native_name": "mldiagnostics-run-analysis"
+  },
+  {
     "name": "google-pathways-workload",
     "source": "google",
     "upstream_name": "pathways-workload",

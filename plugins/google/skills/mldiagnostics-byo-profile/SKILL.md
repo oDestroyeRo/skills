@@ -1,18 +1,17 @@
 ---
 name: mldiagnostics-byo-profile
 description: >-
-  Imports existing standalone XProf .xplane.pb traces from Cloud Storage or
-  local disk into managed Cloud XProf as read-only Bring-Your-Own-Profile
-  MachineLearningRuns (list_existing_sessions_only=true) using gcloud alpha
-  mldiagnostics. Use when viewing existing GCS or local .xplane.pb traces in
-  managed XProf without a live workload, staging local or bucket-root traces
-  into a scanned GCS prefix, diagnosing empty scanned session lists, bucket-root
-  or 30-second timeout edge cases, or P4SA storage permission errors, or tearing
-  down imported BYO runs. Don't use for live on-demand, continuous, or snapshot
-  profiling on active runs (use mldiagnostics-profile-capture), deep HLO or
-  roofline trace analysis, discovering existing training runs (use
-  mldiagnostics-mlrun-discovery), or cluster and daemon setup (use
-  mldiagnostics-infra-setup).
+  Opens and imports existing standalone XProf .xplane.pb trace files from Cloud
+  Storage (GCS) or local disk into managed Cloud XProf as Bring-Your-Own-Profile
+  (BYO) runs using gcloud alpha mldiagnostics. Use when viewing offline TPU or
+  GPU .xplane.pb traces in managed XProf without a live workload, staging local
+  or bucket-root traces into a scanned GCS prefix, fixing empty scanned session
+  lists, 30-second timeouts, or P4SA GCS permission errors, or cleaning up
+  imported BYO runs. Don't use for live profiling on active training runs (use
+  mldiagnostics-profile-capture), failure, hang, or automated profile analysis
+  (use mldiagnostics-run-analysis), deep HLO/roofline analysis, discovering
+  existing training runs (use mldiagnostics-mlrun-discovery), or cluster and
+  daemon setup (use mldiagnostics-infra-setup).
 ---
 
 Resolve this entry point to its real path before following its links.

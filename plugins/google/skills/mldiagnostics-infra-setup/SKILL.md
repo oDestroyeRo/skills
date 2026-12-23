@@ -1,17 +1,19 @@
 ---
 name: mldiagnostics-infra-setup
 description: >-
-  Audits and sets up Google Cloud ML Diagnostics project and cluster
-  infrastructure: Cluster Director API enablement, least-privilege IAM roles,
-  Cloud Logging _Default Observability Analytics (Log Analytics), multi-orchestrator
-  daemon deployment on GKE Standard, Slurm (Cluster Director), and Compute
-  Engine / Custom VMs, and optional OpenTelemetry collector routing. Use when
-  onboarding a project, cluster, or VM fleet for ML Diagnostics or fixing
-  missing charts, 403 artifact pull errors, or daemon heartbeat failures. Don't
-  use for editing Python training code or ML Diagnostics SDK parameters,
-  enriching Kubernetes workload manifests (JobSet, LeaderWorkerSet, RayJob),
-  discovering existing runs (use mldiagnostics-mlrun-discovery), capturing
-  on-demand profiles, or analyzing run failures.
+  Sets up and audits Google Cloud ML Diagnostics infrastructure for TPU and GPU
+  training workloads on GKE Standard, Slurm (Cluster Director), and Compute
+  Engine VMs, covering Cluster Director APIs, least-privilege IAM, Cloud Logging
+  Log Analytics, managed add-ons, node daemons, and optional OpenTelemetry
+  routing. Use when enabling ML Diagnostics on a Google Cloud project or
+  cluster, onboarding GKE/Slurm/VM fleets, or fixing missing ML Diagnostics
+  charts, mldiagnostics-daemon or diagon-daemon 403 pull errors, or daemon
+  heartbeat failures. Don't use for editing Python training code or SDK parameters, enriching Kubernetes
+  workload manifests (JobSet, LeaderWorkerSet, RayJob), discovering runs (use
+  mldiagnostics-mlrun-discovery), capturing live profiles (use
+  mldiagnostics-profile-capture), importing .xplane.pb traces (use
+  mldiagnostics-byo-profile), or diagnosing run failures and monitored events
+  (use mldiagnostics-run-analysis).
 ---
 
 Resolve this entry point to its real path before following its links.

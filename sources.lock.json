@@ -46,8 +46,8 @@
       "repository": "https://github.com/anthropics/skills.git",
       "ref": "main",
       "root": ".",
-      "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0",
-      "sha256": "2cea9a7f3f662d1d8d36ca7c3b5eb4ab47eb8a769331de53a75d045e94eb835d",
+      "commit": "719bc4d770751e89b8937629f83a2f87bcdef070",
+      "sha256": "172815f55e18c99f740211ef50ac60eca7fcaa94cb0b24211623c62c2b5bb23b",
       "exclude_paths": [],
       "license_filter": {
         "file": "LICENSE.txt",
@@ -108,8 +108,8 @@
       "repository": "https://github.com/google/skills.git",
       "ref": "main",
       "root": ".",
-      "commit": "50f46fa074ee77168d1d3ea8b01bc859b33a95be",
-      "sha256": "cacb82dff2e16a8cfa54c5daa48ed0bec48a3c40cbeeef05fc984c0feced6c99",
+      "commit": "1e081a7ac3b3b7dcc75d368f6bdef2eb1ffebc89",
+      "sha256": "0c0aa2cc7bccd3d9f55ac2c0c8771bc7bbb2bb26b620bfeecb382437361a69ed",
       "exclude_paths": [
         ".agents",
         ".claude-plugin",

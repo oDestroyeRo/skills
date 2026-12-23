@@ -1,16 +1,17 @@
 ---
 name: mldiagnostics-mlrun-discovery
 description: >-
-  Discovers, lists, filters, and inspects Google Cloud ML Diagnostics
-  MachineLearningRuns, workload mappings, profiler targets, and XProf profiler
-  sessions across GKE, Slurm (Cluster Director), and Compute Engine / Custom
-  workloads using gcloud alpha mldiagnostics. Use when locating a training run
-  or run ID from a GKE Job/JobSet, Slurm job ID, or TPU/GPU VM workload name,
-  inspecting an existing mlrun ID, listing recent or active runs, comparing run
-  configs, or retrieving GCS profile paths, host topology, and Cloud Console or
-  XProf URIs. Don't use for triggering live profile captures, root-cause or
-  monitored-event analysis, importing standalone GCS traces, or cluster and
-  daemon setup.
+  Finds, lists, filters, and inspects TPU and GPU training runs, workload
+  mappings, profiler targets, and XProf sessions in Google Cloud ML Diagnostics
+  across GKE, Slurm (Cluster Director), and Compute Engine VMs using gcloud
+  alpha mldiagnostics. Use when locating a training run or mlrun ID from a GKE
+  Job/JobSet, Slurm job ID, or VM workload name, listing active, failed, or
+  recent runs, comparing run configs, or retrieving GCS profile paths, host
+  topology, and Cloud Console or XProf dashboard URIs. Don't use for triggering
+  live profile captures (use mldiagnostics-profile-capture), root-cause or
+  monitored-event analysis (use mldiagnostics-run-analysis), importing
+  standalone GCS or local traces (use mldiagnostics-byo-profile), or cluster
+  and daemon setup (use mldiagnostics-infra-setup).
 ---
 
 Resolve this entry point to its real path before following its links.
