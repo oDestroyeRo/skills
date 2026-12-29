@@ -2,7 +2,7 @@
 
 Theo Browne's tstack review and pull request workflows, with upstream updates.
 
-Version 1.0.74. This bundle contains 10 namespaced skills.
+Version 1.0.75. This bundle contains 10 namespaced skills.
 
 Install in Claude Code with `claude plugin install tstack --marketplace oDestroyeRo/skills`.
 

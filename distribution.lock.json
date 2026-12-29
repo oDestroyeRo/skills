@@ -1,20 +1,20 @@
 {
   "version": 2,
-  "package_version": "1.0.74",
-  "input_sha256": "12a1d7ec65aa1027466b32bec1eee9f421bf5237616596eca1b9b0dbb658294f",
+  "package_version": "1.0.75",
+  "input_sha256": "5b2232e5f15827144cba3160535dc60a9ed19534e01033d9ca549e5928309397",
   "bundle_hashes": {
-    "mattpocock": "922d491cbe2c1c1e31fee0997f4541c16c980bb46f89f979e09d35cfcf32c8b0",
-    "pstack": "6d1921c933b8f024a98a122bc892b3dbbf5618bd9023f8ea63e01d0c2fb935b0",
-    "tstack": "d3f2bd45ef7ba2001eeafee9677a6a587b5b4a2f449713ab7cf41ba1169e58fe",
-    "dstack": "1798e12017ccc410ef53bee5e6bca02f91ddaed6d3f8840928dc236e5fdb26ae",
-    "cc": "6fd564df3ee93463623ce84fc8dce5fb477407a51c1c6f359c9316603883fb81",
-    "mongodb": "99754fcd0a63fb4d6c7fc1fc1c5d62e0f5ff57465559e45fdb867062f5e5cfd5",
-    "google": "4a702f1483fdaad8c3d3e5ce3e4a75c1b40027a3a91fa635b6fcfd9e6329652d",
-    "postgres": "6f7af891b218bae3ea8a4abd62f63d010903c47929fdc61c5028461348c2c161"
+    "mattpocock": "25d038888f9330e1f15efa27468d67203190a17c112f3632ec2847b483c71ab8",
+    "pstack": "b7200d394d4fe681f0c6bfb574aee8f3d81c9a325702ee899b0486a942ba1807",
+    "tstack": "84d69511066dd3ee5183c8dcb2d16ad2241dbbd5de2be5b5c0518bbeb7cf45cf",
+    "dstack": "4bb1fc88f055502aa07861ff736dd7c049df3a13c46d2a92a07d986d55e9561f",
+    "cc": "d7c57336f130885a241c840c24c3330e24734ec9b32a9e16a2db7a55eccf9861",
+    "mongodb": "6d27ed03461bea5c1eeb50586e248545ab09550b0638cdfad8a611a6d8e6b271",
+    "google": "4d226bb9d6c23a80dfc4e179bdb6d530ef5198a9e9947d80bb91a59fe659a6e0",
+    "postgres": "9428794d490c086dd660dc4fddc1d4c3e4a72fd9055356965c481411f2f95d7b"
   },
   "generated_files": {
-    ".claude-plugin/marketplace.json": "c8d37abdae18cf0183486515eb48f31f3bf5102b250e72c9bff14499579be5b9",
+    ".claude-plugin/marketplace.json": "10fe439bb4e202d5ecefcd16db05668108cc9dc28229fc097bc8c6299bf85509",
     ".agents/plugins/marketplace.json": "b1a9519a85c47e1956d252058e9c3d217494092c5ed4cf63f9f2df012dd7d255",
-    "package.json": "e5f154dd486669c1e397ca226753fe70f7c0bc1d2cbacd92a368c780824c8979"
+    "package.json": "0c6590f029966f8d07a759219535414585dac04098d646549c04ea687ab621b6"
   }
 }
