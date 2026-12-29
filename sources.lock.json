@@ -5,8 +5,8 @@
       "repository": "https://github.com/mattpocock/skills.git",
       "ref": "main",
       "root": ".",
-      "commit": "a4351dd7ce7ab86cc94a183efb05abaccbae2470",
-      "sha256": "f24706d52a3cf2e9b2cc4f8528c579457026e70ca817be41ba065db0cd6b656f",
+      "commit": "558baad362af1352fb24c7998d758ba15ed8d581",
+      "sha256": "4324281d76de67ce2ba6a1e369ae972a8b765b61585d1fdf224f8a74eeb51b5f",
       "exclude_paths": [
         ".agents",
         ".changeset",
@@ -108,8 +108,8 @@
       "repository": "https://github.com/google/skills.git",
       "ref": "main",
       "root": ".",
-      "commit": "d2539b36e10eaa0bdf82cd317e7c2474e36b86a1",
-      "sha256": "91d7bb7bd009333e9876e0d33463dee59da43477817213078b307435b1da25bb",
+      "commit": "ecdd166e795623cab30a97e4dcda8ea1bdf9c812",
+      "sha256": "a31f0fcc383a67fe3a57a831ae99c616909acf3a81aa21f7c1fa8a55fbf61674",
       "exclude_paths": [
         ".agents",
         ".claude-plugin",
