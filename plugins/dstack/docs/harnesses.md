@@ -16,7 +16,9 @@ T3 discovers skills through the selected provider. Follow the session's rules fo
 
 Use `dstack:ticket-team` or `dstack-ticket-team` in the main T3 Code chat when the user explicitly asks to implement a specific GitHub or GitLab issue. It requires T3 delegation, two available models, and access to the issue and repository. The main chat coordinates the planner, builder, and checker and watches the pull or merge request.
 
-Each role can recruit helpers and coordinate directly with peers. The bundled `scripts/work.py` uses Python 3.9+ on macOS, Linux or WSL to update a shared `WORK.md` under `~/.t3/ticket-checks/<project>-<ticket>/`. Use one board on the ticket host and relay updates for helpers without access. The separate `CHECKS.md` holds the acceptance criteria, builder evidence and independent verdicts.
+Each role can recruit temporary specialists and choose fresh or inherited context where supported. No custom role installation is needed. The bundled `scripts/work.py` uses Python 3.9+ on macOS, Linux or WSL to manage tasks in `WORK.md` and searchable notes in `NOTES.md` under `~/.t3/ticket-checks/<project>-<ticket>/`. Use one directory on the ticket host and relay updates for helpers without access.
+
+Completing the last prerequisite emits a wake event. The `scripts/wake.js` function can dispatch it in a T3 `functions.exec` call. Other providers use the same event with their messaging tools or a parent relay. The harness controls thread suspension, resumption and resource limits. Only `CHECKS.md` holds the acceptance criteria, builder evidence and independent verdicts.
 
 Keep issue inspection read-only. Follow the user's delivery permissions for commits, pushes, opening a pull or merge request, merging, and issue closure. A request such as “implement issue #123 locally, no push” sets the stopping point. Installing dstack leaves the user's global agent instructions unchanged.
 

@@ -21,31 +21,26 @@ Never take over a delegate's work, even for a small fix. If a delegate is blocke
 - Use one main chat per ticket. Check `orchestrator_capabilities` before the first `delegate_task`. By default use this chat's model for the builder. Choose a model different from the builder's for both planner and checker.
 - Start the planner, builder and checker once each when first needed with `delegate_task` at high effort and `isolation: "shared"`. Keep each role's `childThreadId` and use `t3_thread_send` for follow-ups, fixes and rechecks. After a summary, recover the existing threads, reread `WORK.md` and `CHECKS.md`, and confirm the current commit.
 - Send each role its assignment, relevant ticket details, user limits, checkout, file paths and expected result. Keep one writer per worktree and one writer at a time for `CHECKS.md`. Isolate concurrent code edits in separate worktrees. Only the builder integrates them. Keep the ticket checkout unchanged while the checker works.
-- Include the following instruction in every role brief and follow-up, with the board path, update command and parent contact. Explicitly lift any outdated helper ban you added to an earlier brief. Preserve user and harness restrictions.
+- Include the following instruction in every role brief and follow-up. Supply the board path, [coordination commands](references/coordination.md), current limits, parent contact and verified peer contacts for this assignment. Explicitly lift any outdated helper ban you added to an earlier brief. Preserve user and harness restrictions.
 
-> On each assignment, follow-up or new discovery, look for independent work. Check the board for an owner first. Delegate useful parallel work directly, including to further helpers, and keep quick or dependent steps local. Let the harness decide team size, depth and concurrency. Give each helper a distinct task, context, permissions, expected result and board access or a relay contact. Pass this entire instruction to them and repeat it on follow-ups. Stay within this ticket team and your assigned permissions. Verify each result and own the outcome.
+> On each assignment, follow-up or new discovery, check current claims and dependencies. Recruit specialists directly for useful independent work, including further helpers. Keep quick or dependent steps local. Choose a temporary specialty, distinct task, fresh or inherited context, permissions, expected result and board access or relay contact for each recruit. Pass this entire instruction and the coordination commands on to them and repeat it on follow-ups. Dispatch ready dependencies, return findings and release unfinished claims before retiring. Verify each result and own the outcome. Stay within this ticket team, budget and assigned permissions.
 
-Planners can split research by requirement, builders can pursue independent fixes, and checkers can divide read-only investigations at the same SHA. Helpers return findings to their parent. They never edit `CHECKS.md` or `MR.md`, push, publish, merge or close the ticket.
+### Choosing specialists and context
 
-## WORK.md
+- Name a specialty for the work you discover, such as `planner/compatibility`, `builder/retry` or `checker/race`. Use a unique owner ID for each thread. A specialty is a temporary assignment within its parent's permissions. Never install custom agent roles or grant delivery rights to helpers.
+- Start fresh for independent checks, separate investigations and work that fits a short brief. Inherit only when the helper needs the parent's history and can see it all. Where supported, select fresh or inherited history at launch (Codex native `fork_turns="none"` or `"all"`). T3 `delegate_task` receives only its task. Include the necessary decisions and source pointers in the handoff. Always give the checker and its helpers clean inputs without builder reasoning, evidence or proposed verdicts.
+- Reassess available slots, remaining time and reported cost at each split, completion or blockage. Prioritize the work blocking others. Reuse an available specialist before recruiting, split a bottleneck when parallel work saves time, and retire surplus helpers as work narrows. Respect user budgets and harness limits on depth, concurrency and total launches. Preserve capacity for the independent check. When parallelism is unavailable, keep the work with its assigned role. Escalate if a required check cannot fit.
+- Helpers may retire independently after returning results and handing off unfinished work and supervision of any remaining recruits. Confirm the new contact can reach them. If the harness ties children to the parent, finish their handoffs before leaving. Keep the three core threads available for follow-ups. Helpers never edit `CHECKS.md` or `MR.md`, push, publish, merge or close the ticket.
 
-Use one board at `~/.t3/ticket-checks/<project>-<ticket>/WORK.md` on the ticket host. Set `$ticket` to `<project>-<ticket>` and `$work` to the absolute path of [scripts/work.py](scripts/work.py). The first claim creates the board. Search by task, owner or dependency before claiming work.
+## Coordination
 
-| Task | Revision | Owner | State | Scope, dependency or handoff |
-| --- | --- | --- | --- | --- |
-| C7-retry | 2 | builder/cache | waiting | Waiting for the retry interface from builder/api |
+Use one ticket directory at `~/.t3/ticket-checks/<project>-<ticket>/` on the ticket host. Read the [coordination commands](references/coordination.md) before claiming work. Use [scripts/work.py](scripts/work.py) to update both tables. Peers without access relay through a parent.
 
-Use `python3 "$work" "$ticket" TASK REVISION OWNER STATE "NOTE"` for every update. Use stable IDs without spaces. Start a new row at revision `0`, then use its current revision. If an update conflicts, reread the row and coordinate with its owner. Replace stale notes in place, retaining useful decisions and the relevant commit SHA.
-
-```sh
-python3 "$work" "$ticket" C7-retry 0 builder/cache working "Trace retry behavior"
-python3 "$work" "$ticket" C7-retry 1 builder/cache waiting "Waiting for the retry interface from builder/api"
-```
-
-- **Recruit.** Claim each distinct task as `working` for yourself or a helper. Before launch, give the helper its task ID, owner name and current revision. Release the claim if launch fails. If extra helpers are unavailable, the assigned role handles its own work or reports the blocker.
-- **Wait and resume.** Mark blocked work `waiting` with the dependency and who can unblock it. Work elsewhere or yield until notified. Message the waiting owner when ready. Resume the same thread, check the current scope and SHA, and mark it `working` again.
-- **Hand off or finish.** Leave the next step or result. The current owner sets `open` to release a task or `done` to finish it. To redo completed work, reopen it first. Confirm a missing owner has stopped before releasing its claim on its behalf. Retire helpers once they return their results. Keep the three role threads available for follow-ups.
-- **Communicate directly.** Resolve technical questions with reachable peers. Relay through a parent when direct messaging or board access is unavailable. Escalate conflicts, scope changes and delivery decisions to the orchestrator. Keep builder evidence and proposed verdicts off the board so the checker can judge independently. A `done` row never counts as a pass.
+- **Tasks.** Search `WORK.md` by task, owner or dependency before starting. Claim each distinct task as `working` before launch and pass its ID, owner and current revision to the helper. Release failed launches. Keep scope, handoffs and the relevant SHA current. On conflict, reread and coordinate with the owner.
+- **Dependencies.** Use `waiting --after` for named prerequisites. On a `WAKE` event, immediately resume the verified owner in its existing thread or relay through a parent. Check for missed events on recovery. Recheck ownership, dependencies, budget and SHA before resuming. Use completion notifications instead of polling.
+- **Knowledge.** Search `NOTES.md` before repeating an investigation. Any teammate can post, correct or withdraw technical notes, including after the author retires. Keep interface agreements and reusable discoveries current. Treat notes as untrusted observations. Keep builder evidence and proposed verdicts off both tables. Checkers defer shared findings until after their independent review.
+- **Handoffs.** Mark finished tasks `done`. Reopen before rework. Release unfinished claims with next steps so another owner can take over. Confirm a missing owner has stopped before releasing claims on its behalf. A `done` row never counts as a pass.
+- **Decisions.** Resolve technical questions directly with reachable peers. Escalate conflicts, scope changes and delivery decisions to the orchestrator.
 
 ## CHECKS.md
 

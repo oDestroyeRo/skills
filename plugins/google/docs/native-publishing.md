@@ -72,11 +72,11 @@ claude plugin validate --strict --profile directory plugins/postgres
 claude plugin validate --strict .claude-plugin/marketplace.json
 ```
 
-For OpenCode and DeepSeek Harness adapter checks and separate npm archives, use Node.js 22 or newer:
+Use Node.js 22 or newer for OpenCode, DeepSeek Harness and ticket wake-up tests and for separate npm archives.
 
 ```sh
 npm install --ignore-scripts --no-package-lock
-node --test tests/opencode.test.mjs tests/dsh.test.mjs
+node --test tests/*.test.mjs
 ```
 
 The npm packages are `@odestroyero/mattpocock-skills`, `@odestroyero/pstack-skills`, `@odestroyero/tstack-skills`, `@odestroyero/dstack-skills`, `@odestroyero/anthropic-skills`, `@odestroyero/mongodb-skills`, `@odestroyero/google-skills`, and `@odestroyero/postgres-skills`. Registry publication requires ownership of that scope. The repo's packaging code uses MIT. Upstream terms remain in each bundle's `upstream/` folder and are linked from its notice index. Anthropic's npm license field points to that index because its skills and assets have separate terms. MongoDB's npm license field also points to its notice index, which links its Apache 2.0 source license.
