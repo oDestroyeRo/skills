@@ -1,12 +1,13 @@
 # Install the native plugins
 
-The `odestroyero-skills` marketplace contains seven independent plugins. Install the collections you want:
+The `odestroyero-skills` marketplace contains eight independent plugins. Choose the collections that fit your workflow.
 
 ```text
 plugins/mattpocock/    Matt Pocock's published skills
 plugins/pstack/        pstack's published skills
 plugins/tstack/        Theo Browne's tstack skills
-plugins/cc/     Anthropic's redistributable skills
+plugins/dstack/        T3 Code ticket workflows maintained here
+plugins/cc/            Anthropic's redistributable skills
 plugins/mongodb/       MongoDB's query, schema, search, and Atlas skills
 plugins/google/        Google's first-party agent skills
 plugins/postgres/      Microsoft's PostgreSQL skills
@@ -20,6 +21,8 @@ The Anthropic plugin includes only skills with approved redistribution terms. It
 
 The MongoDB plugin is a community mirror of the Apache 2.0 skills from `mongodb/agent-skills`. Exported names include `mongodb-mongodb-query-optimizer`. Configure MongoDB MCP tools separately when a skill needs them. See the [MongoDB runtime notes](harnesses.md#mongodb-workflows).
 
+The dstack ticket workflow requires [T3 Code delegation and issue access](harnesses.md#dstack-workflows). Installing it in a provider makes it available to T3 Code through that provider.
+
 The remote commands below become available after the repository is pushed. Local folder installs work from the generated checkout. Choose one delivery method per harness to avoid duplicate workflows.
 
 ## Claude Code
@@ -31,6 +34,7 @@ claude plugin marketplace add oDestroyeRo/skills
 claude plugin install mattpocock@odestroyero-skills
 claude plugin install pstack@odestroyero-skills
 claude plugin install tstack@odestroyero-skills
+claude plugin install dstack@odestroyero-skills
 claude plugin install cc@odestroyero-skills
 claude plugin install mongodb@odestroyero-skills
 claude plugin install google@odestroyero-skills
@@ -47,6 +51,7 @@ Invoke a skill as `/mattpocock:code-review`, `/pstack:how`, `/tstack:full-stop`,
 claude plugin update mattpocock@odestroyero-skills
 claude plugin update pstack@odestroyero-skills
 claude plugin update tstack@odestroyero-skills
+claude plugin update dstack@odestroyero-skills
 claude plugin update cc@odestroyero-skills
 claude plugin update mongodb@odestroyero-skills
 claude plugin update google@odestroyero-skills
@@ -64,6 +69,7 @@ codex plugin marketplace add oDestroyeRo/skills
 codex plugin add mattpocock@odestroyero-skills
 codex plugin add pstack@odestroyero-skills
 codex plugin add tstack@odestroyero-skills
+codex plugin add dstack@odestroyero-skills
 codex plugin add cc@odestroyero-skills
 codex plugin add mongodb@odestroyero-skills
 codex plugin add google@odestroyero-skills
@@ -102,6 +108,7 @@ After publishing the separate npm packages, you can install them from the regist
 pi install npm:@odestroyero/mattpocock-skills
 pi install npm:@odestroyero/pstack-skills
 pi install npm:@odestroyero/tstack-skills
+pi install npm:@odestroyero/dstack-skills
 pi install npm:@odestroyero/anthropic-skills
 pi install npm:@odestroyero/mongodb-skills
 pi install npm:@odestroyero/google-skills
@@ -119,6 +126,7 @@ Install the Git subdirectory packages you want:
 opencode plugin add 'github:oDestroyeRo/skills#main::path:plugins/mattpocock'
 opencode plugin add 'github:oDestroyeRo/skills#main::path:plugins/pstack'
 opencode plugin add 'github:oDestroyeRo/skills#main::path:plugins/tstack'
+opencode plugin add 'github:oDestroyeRo/skills#main::path:plugins/dstack'
 opencode plugin add 'github:oDestroyeRo/skills#main::path:plugins/cc'
 opencode plugin add 'github:oDestroyeRo/skills#main::path:plugins/mongodb'
 opencode plugin add 'github:oDestroyeRo/skills#main::path:plugins/google'
@@ -133,6 +141,7 @@ For local testing, select the folders in `opencode.json` or `opencode.jsonc`:
     "/absolute/path/to/skills/plugins/mattpocock",
     "/absolute/path/to/skills/plugins/pstack",
     "/absolute/path/to/skills/plugins/tstack",
+    "/absolute/path/to/skills/plugins/dstack",
     "/absolute/path/to/skills/plugins/cc",
     "/absolute/path/to/skills/plugins/mongodb",
     "/absolute/path/to/skills/plugins/google",
@@ -176,6 +185,7 @@ Install the Git subdirectory bundles you want into a DeepSeek Harness profile (s
 dsh plugin --profile web add 'github:oDestroyeRo/skills#main&path:plugins/mattpocock'
 dsh plugin --profile web add 'github:oDestroyeRo/skills#main&path:plugins/pstack'
 dsh plugin --profile web add 'github:oDestroyeRo/skills#main&path:plugins/tstack'
+dsh plugin --profile web add 'github:oDestroyeRo/skills#main&path:plugins/dstack'
 dsh plugin --profile web add 'github:oDestroyeRo/skills#main&path:plugins/cc'
 dsh plugin --profile web add 'github:oDestroyeRo/skills#main&path:plugins/mongodb'
 dsh plugin --profile web add 'github:oDestroyeRo/skills#main&path:plugins/google'
@@ -188,13 +198,14 @@ For local testing from a checkout without installing workspace dependencies, pas
 dsh plugin --profile web add file:/absolute/path/to/skills/plugins/mattpocock
 dsh plugin --profile web add file:/absolute/path/to/skills/plugins/pstack
 dsh plugin --profile web add file:/absolute/path/to/skills/plugins/tstack
+dsh plugin --profile web add file:/absolute/path/to/skills/plugins/dstack
 dsh plugin --profile web add file:/absolute/path/to/skills/plugins/cc
 dsh plugin --profile web add file:/absolute/path/to/skills/plugins/mongodb
 dsh plugin --profile web add file:/absolute/path/to/skills/plugins/google
 dsh plugin --profile web add file:/absolute/path/to/skills/plugins/postgres
 ```
 
-After publishing the separate npm packages, you can also install `@odestroyero/mattpocock-skills`, `@odestroyero/pstack-skills`, `@odestroyero/tstack-skills`, `@odestroyero/anthropic-skills`, `@odestroyero/mongodb-skills`, `@odestroyero/google-skills`, and `@odestroyero/postgres-skills` with `dsh plugin --profile <profile> add` or from the **Plugins** page in Web and Desktop. For the Desktop profile, initialize Desktop once and quit it before running Desktop's bundled `dsh plugin --profile desktop` command, or install through Desktop's **Plugins** UI.
+After publishing the separate npm packages, you can also install `@odestroyero/mattpocock-skills`, `@odestroyero/pstack-skills`, `@odestroyero/tstack-skills`, `@odestroyero/dstack-skills`, `@odestroyero/anthropic-skills`, `@odestroyero/mongodb-skills`, `@odestroyero/google-skills`, and `@odestroyero/postgres-skills` with `dsh plugin --profile <profile> add` or from the **Plugins** page in Web and Desktop. For the Desktop profile, initialize Desktop once and quit it before running Desktop's bundled `dsh plugin --profile desktop` command, or install through Desktop's **Plugins** UI.
 
 Each bundle's `cordis.patch.yml` mounts `dsh.mjs` (`<package>/dsh`), registering only that collection on `ctx.skills` at bundled rank so `.dsh/skills` and `~/.dsh/skills` overrides still win. Invoke user-invocable skills with `/mattpocock-code-review`, `/pstack-poteto-mode`, `/tstack-full-stop`, `/anthropic-frontend-design`, or `/mongodb-mongodb-query-optimizer`; model-invocable skills also appear in `<available_skills>` when `@deepseek-ai/dsh-tool-skill` is active.
 
@@ -203,6 +214,8 @@ Refresh Git or registry bundles with `dsh plugin --profile <profile> update`, or
 ## T3 Code
 
 Install the collections through the provider you use in T3. Codex and Claude Code use the marketplace entries; Pi and OpenCode use their per-collection packages. Start a new provider session or refresh its picker after installation.
+
+For ticket implementation, select `dstack:ticket-team` with a native Codex, Claude Code, or OpenCode plugin, or `dstack-ticket-team` with a folder install. If you already have a standalone `ticket-team`, the prefixed entry can coexist with it.
 
 T3's provider integration determines native plugin discovery. If it does not expose a package, the folder installer can link the separate skills into provider folders:
 

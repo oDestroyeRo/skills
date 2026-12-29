@@ -1,6 +1,6 @@
 {
   "name": "odestroyero-skills-workspace",
-  "version": "1.0.72",
+  "version": "1.0.73",
   "private": true,
   "license": "MIT",
   "pi": {
@@ -11,6 +11,7 @@
     "plugins/mattpocock",
     "plugins/pstack",
     "plugins/tstack",
+    "plugins/dstack",
     "plugins/cc",
     "plugins/mongodb",
     "plugins/google",

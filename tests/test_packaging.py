@@ -28,6 +28,76 @@ class NativePackagingTest(unittest.TestCase):
     def lock(self):
         return json.loads((self.repo / "distribution.lock.json").read_text())
 
+    def add_dstack(self):
+        for filename, key, identifier in [("sources.json", "sources", "id"), ("distribution.json", "plugins", "source")]:
+            config = json.loads((self.repo / filename).read_text())
+            entries = json.loads((ROOT / filename).read_text())[key]
+            config[key].append(next(item for item in entries if item[identifier] == "dstack"))
+            (self.repo / filename).write_text(json.dumps(config))
+        return shutil.copytree(ROOT / "collections/dstack", self.repo / "collections/dstack")
+
+    def test_local_collection_packages_offline_and_survives_sync(self):
+        upstream_lock = (self.repo / "sources.lock.json").read_bytes()
+        source = self.add_dstack()
+        skill = source / "skills/ticket-team/SKILL.md"
+        self.fixture.command("package", "--archive")
+        version = self.lock()["package_version"]
+        bundle = self.repo / "plugins/dstack"
+        with zipfile.ZipFile(self.repo / "dist" / f"dstack-{version}.zip") as archive:
+            self.assertEqual(archive.read("upstream/dstack/skills/ticket-team/SKILL.md"), skill.read_bytes())
+            self.assertIn("skills/ticket-team/SKILL.md", archive.namelist())
+            self.assertIn("prefixed-skills/dstack-ticket-team/SKILL.md", archive.namelist())
+        target = self.fixture.base / "installed"
+        standalone = target / "ticket-team/SKILL.md"
+        standalone.parent.mkdir(parents=True)
+        standalone.write_text("Original standalone skill.\n")
+        self.fixture.command("install", "--directory", str(target))
+        self.assertTrue((target / "dstack-ticket-team/SKILL.md").is_file())
+
+        updated = skill.read_text() + "\nUpdated workflow.\n"
+        skill.write_text(updated)
+        self.fixture.command("check", success=False)
+        self.fixture.command("package")
+        self.assertNotEqual(self.lock()["package_version"], version)
+        self.assertEqual((bundle / "upstream/dstack/skills/ticket-team/SKILL.md").read_text(), updated)
+        state = self.lock()
+        self.fixture.command("sync", "--locked")
+        self.assertEqual(self.lock(), state)
+
+        resource = skill.parent / "example.md"
+        resource.write_text("A local resource.\n")
+        self.fixture.command("sync")
+        self.fixture.command("check")
+        self.assertNotEqual(self.lock()["package_version"], state["package_version"])
+        self.assertEqual(self.fixture.resource("dstack-ticket-team", "example.md").read_bytes(), resource.read_bytes())
+        self.assertEqual(skill.read_text(), updated)
+        self.assertEqual(standalone.read_text(), "Original standalone skill.\n")
+        self.assertEqual((self.repo / "sources.lock.json").read_bytes(), upstream_lock)
+
+    def test_local_collection_must_be_a_directory_inside_the_checkout(self):
+        source = self.add_dstack()
+        state = self.lock()
+        outside = self.fixture.base / "outside"
+        source.rename(outside)
+        result = self.fixture.command("package", success=False)
+        self.assertIn("local directory under collections/", result.stderr)
+        source.symlink_to(outside, target_is_directory=True)
+        result = self.fixture.command("sync", success=False)
+        self.assertIn("local directory under collections/", result.stderr)
+        self.assertEqual(self.lock(), state)
+        self.assertFalse((self.repo / "plugins/dstack").exists())
+
+    def test_local_collection_preserves_private_files_without_bundling_them(self):
+        source = self.add_dstack()
+        private = source / "skills/ticket-team/.env.local"
+        private.write_text("Unpublished settings\n")
+        state = self.lock()
+        result = self.fixture.command("package", success=False)
+        self.assertIn("Refusing to bundle", result.stderr)
+        self.assertEqual(private.read_text(), "Unpublished settings\n")
+        self.assertEqual(self.lock(), state)
+        self.assertFalse((self.repo / "plugins/dstack").exists())
+
     def test_native_bundle_has_complete_regular_resources_and_consistent_versions(self):
         self.fixture.command("check")
         version = self.lock()["package_version"]
