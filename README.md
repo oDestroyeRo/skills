@@ -6,7 +6,9 @@ Upstream files stay together with their references, scripts, agent prompts, and 
 
 ## Install
 
-The native marketplace contains seven independent plugins: **mattpocock**, **pstack**, **tstack**, **cc**, **mongodb**, **google**, and **postgres**, in their respective `plugins/<name>/` folders. Install the collections you want using the [native installation guide](docs/native-install.md). It covers Claude Code, Codex, Cursor, Pi, OpenCode v2, Antigravity, DeepSeek Harness, and T3 Code. The [publishing guide](docs/native-publishing.md) covers versions, validation, and separate release artifacts.
+The native marketplace includes **mattpocock**, **pstack**, **tstack**, **dstack**, **cc**, **mongodb**, **google**, and **postgres**. Each plugin lives in its own `plugins/<name>/` folder. Install the collections you want using the [native installation guide](docs/native-install.md). It covers Claude Code, Codex, Cursor, Pi, OpenCode v2, Antigravity, DeepSeek Harness, and T3 Code. The [publishing guide](docs/native-publishing.md) covers versions, validation, and separate release artifacts.
+
+**dstack** includes [ticket-team](collections/dstack/skills/ticket-team/SKILL.md) for T3 Code. When you explicitly ask to implement a specific GitHub or GitLab issue, the main chat coordinates a planner, builder, and independent checker. Use `dstack:ticket-team` with native plugins or `dstack-ticket-team` with folder installs. See the [T3 requirements](docs/harnesses.md#dstack-workflows) for delegation and delivery permissions.
 
 Use the folder installer below to link plugin skills from one checkout across harnesses:
 
@@ -82,7 +84,11 @@ python3 scripts/skills.py package --archive
 python3 -m unittest discover -s tests -v
 ```
 
-`sources.json` owns upstream URLs, branches, package roots, and skill manifests. Each sync reads the current upstream plugin manifest to discover its published skills. New skills and newly published categories are included automatically; removed or unpublished skills lose their exports and managed installation links. A rename is handled as a removal and an addition. An empty collection is allowed, and unrelated installed skills stay in place. Sources without a plugin manifest can use explicit `skill_roots` instead.
+Edit dstack skills in [collections/dstack/skills/](collections/dstack/skills/). Add each new skill in its own directory with a `SKILL.md` file. Run `python3 scripts/skills.py package` and `python3 scripts/skills.py check` to rebuild and verify the plugins offline. Both `sync` and `sync --locked` read dstack from the checkout. The root `sources.lock.json` pins only Git upstreams.
+
+Local collections ship their entire directory, including untracked resources. Keep private files outside it. Packaging stops if it finds a Git directory, a local environment file, `node_modules`, `.cache`, or `__pycache__`. You can include an `.env.example` template.
+
+`sources.json` owns local collection paths, upstream URLs, branches, package roots, and skill manifests. Each sync reads the current upstream plugin manifest to discover its published skills. New skills and newly published categories are included automatically; removed or unpublished skills lose their exports and managed installation links. A rename is handled as a removal and an addition. An empty collection is allowed, and unrelated installed skills stay in place. Sources without a plugin manifest can use explicit `skill_roots` instead.
 
 Matt's manifest currently publishes the stable engineering and productivity collections. tstack has no plugin manifest, so its `skills/` directory is discovered directly on every sync. `sources.lock.json` records exact commits, excluded paths, and content hashes. An upstream commit that leaves a snapshot unchanged keeps the recorded commit and the package version.
 
@@ -94,9 +100,9 @@ Anthropic's source uses a `license_filter` with approved license-file SHA256 has
 
 MongoDB's source discovers `skills/` directly and preserves its Apache 2.0 license, references, and scripts. The `mongodb` plugin is a community mirror of those skills. The collection prefix applies to upstream names that already start with `mongodb-`, so exported names include `mongodb-mongodb-query-optimizer` and `mongodb-mongodb-schema-design`. These packages install skills only. Configure the MongoDB MCP server separately when a workflow needs it. See the [MongoDB runtime notes](docs/harnesses.md#mongodb-workflows).
 
-Local edits to snapshots or generated skills stop a sync so custom work is preserved. All sources are downloaded and their exports validated before a new library is published. Failed downloads or invalid manifests leave the previous snapshots and exports in place.
+Local edits to snapshots or generated skills stop a sync so custom work is preserved. Sync fetches Git sources and validates exports from all collections before publishing a new library. Failed downloads or invalid manifests leave the previous snapshots and exports in place.
 
-To add a custom collection, put its skills in a Git repository, add that source to `sources.json`, and add its plugin entry to `distribution.json`. A local Git repository can use a `file:///absolute/path/to/repo` source URL. Each source has one plugin. To adopt library changes into the hosted repository, review the result and use your normal commit/push process; `sync` itself never commits or pushes. Use the scheduled `update` command for an installed machine rather than `sync`, which intentionally creates local snapshot changes.
+To add a collection, register one source in `sources.json` and one plugin in `distribution.json`. For a collection maintained here, set `local_path` to its directory under `collections/` and include only files intended for distribution. For an external collection, specify a Git repository, ref, and root. A local Git repository can use a `file:///absolute/path/to/repo` source URL. Review and commit any generated updates through your normal process. The `sync` command never commits or pushes. Use `update` on installed machines.
 
 Every sync also rebuilds each native plugin folder and its marketplace entries. A changed skill set or package input increments the release version; an unchanged build keeps it. Additions and removals update their own collection's bundle. All bundles contain regular files and preserve the source layout. The root npm file is a private development workspace with no combined skill package.
 

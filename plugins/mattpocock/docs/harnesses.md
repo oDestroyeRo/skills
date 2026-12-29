@@ -12,6 +12,12 @@ A **harness** runs the agent, discovers skills, and controls which tools the age
 
 T3 discovers skills through the selected provider. Follow the session's rules for native same-provider delegation. Use `delegate_task` for another provider, explicit model settings, background work, or a separate checkout. Read `orchestrator_capabilities` before the first call, pass saved settings through `target`, and follow the returned `next` instruction. Use only fallbacks the user has authorized.
 
+## dstack workflows
+
+Use `dstack:ticket-team` or `dstack-ticket-team` in the main T3 Code chat when the user explicitly asks to implement a specific GitHub or GitLab issue. It requires T3 delegation, two available models, and access to the issue and repository. The main chat coordinates the planner, builder, and checker and watches the pull or merge request.
+
+Keep issue inspection read-only. Follow the user's delivery permissions for commits, pushes, opening a pull or merge request, merging, and issue closure. A request such as “implement issue #123 locally, no push” sets the stopping point. Installing dstack leaves the user's global agent instructions unchanged.
+
 ## Codex
 
 Use the tool parameters and delegate roles exposed by Codex. A bundled `agents/openai.yaml` supplies skill metadata, including the default prompt. The session determines which roles you can spawn.

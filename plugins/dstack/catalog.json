@@ -1,0 +1,9 @@
+[
+  {
+    "name": "dstack-ticket-team",
+    "source": "dstack",
+    "upstream_name": "ticket-team",
+    "path": "skills/ticket-team/SKILL.md",
+    "native_name": "ticket-team"
+  }
+]

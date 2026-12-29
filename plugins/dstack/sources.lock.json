@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "sources": {
+    "dstack": {
+      "local_path": "collections/dstack",
+      "sha256": "bd944b69c9122f4bd4e15dfb5f800d2e21f22f0d178bf3cf0f808364043c6739"
+    }
+  }
+}

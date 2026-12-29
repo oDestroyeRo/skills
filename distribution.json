@@ -2,7 +2,7 @@
   "version": 1,
   "marketplace": "odestroyero-skills",
   "display_name": "Shared Agent Skills",
-  "description": "Matt Pocock, pstack, tstack, Anthropic, MongoDB, Google, and Microsoft PostgreSQL skills for coding agents.",
+  "description": "Matt Pocock, pstack, tstack, dstack, Anthropic, MongoDB, Google, and Microsoft PostgreSQL skills for coding agents.",
   "author": {
     "name": "oDestroyeRo",
     "url": "https://github.com/oDestroyeRo"
@@ -34,6 +34,14 @@
       "display_name": "tstack Skills",
       "description": "Theo Browne's tstack review and pull request workflows, with upstream updates.",
       "suggested_prompts": ["Use tstack-full-stop to prepare and verify a pull request."]
+    },
+    {
+      "source": "dstack",
+      "name": "dstack",
+      "npm_name": "@odestroyero/dstack-skills",
+      "display_name": "dstack Skills",
+      "description": "T3 Code workflows for planning, implementing, and independently verifying GitHub and GitLab issues.",
+      "suggested_prompts": ["In T3 Code, use dstack-ticket-team to implement the issue I selected."]
     },
     {
       "source": "anthropic",

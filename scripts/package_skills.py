@@ -12,7 +12,7 @@ import tempfile
 import zipfile
 
 from skills import (
-    SLUG, SkillError, copy_materialized, discover_skills, metadata, read_json,
+    SLUG, SkillError, copy_materialized, discover_skills, metadata, read_json, sources,
     tree_hash, write_json, write_prefixed_skill, write_skill_entry,
 )
 
@@ -53,15 +53,20 @@ def configuration(root):
 
 
 def bundle_snapshots(root):
-    return {plugin["source"]: root / "plugins" / plugin["name"] / "upstream" / plugin["source"]
-            for plugin in configuration(root)["plugins"]}
+    snapshots = {plugin["source"]: root / "plugins" / plugin["name"] / "upstream" / plugin["source"]
+                 for plugin in configuration(root)["plugins"]}
+    for source in sources(root):
+        if "local_path" in source:
+            snapshots[source["id"]] = root / source["local_path"]
+    return snapshots
 
 
 def input_hash(root):
     digest = hashlib.sha256()
+    local_paths = [source["local_path"] for source in sources(root) if "local_path" in source]
     for relative in (
         "distribution.json", "sources.json", "sources.lock.json", "README.md", "LICENSE",
-        "docs", "assets", "adapters",
+        "docs", "assets", "adapters", *local_paths,
         "scripts/skills.py", "scripts/package_skills.py",
     ):
         path = root / relative
@@ -211,18 +216,24 @@ def populate_bundle(root, bundle, config, version, snapshot):
             "description": config["description"],
         },
     })
-    source_lock = read_json(root / "sources.lock.json")
-    write_json(bundle / "sources.lock.json", {"version": 1, "sources": {
-        source_id: source_lock["sources"][source_id]
-    }})
+    if "local_path" in source:
+        revision = {"local_path": source["local_path"], "sha256": tree_hash(bundle / "upstream" / source_id)}
+        provenance = (f"This repository maintains the collection under `{source['local_path']}/`. "
+                      "`sources.lock.json` records its path and content hash.")
+        terms = "This collection, its packaging code and adapters use the [MIT license](LICENSE).\n"
+    else:
+        revision = read_json(root / "sources.lock.json")["sources"][source_id]
+        provenance = ("Upstream copyright and license notices remain under `upstream/`. "
+                      "`sources.lock.json` records the original Git revisions.")
+        terms = ("This bundle's packaging code and adapters use the [MIT license](LICENSE).\n\n"
+                 "Upstream skills, assets, and dependencies retain their own terms. "
+                 "Their original notices are preserved in the files below.\n\n")
+    write_json(bundle / "sources.lock.json", {"version": 1, "sources": {source_id: revision}})
     shutil.copy2(root / "LICENSE", bundle / "LICENSE")
     notices = [path for path in sorted((bundle / "upstream").rglob("*")) if path.is_file() and
                ("license" in path.name.lower() or "notice" in path.name.lower() or path.name.endswith("-OFL.txt"))]
     (bundle / "THIRD_PARTY_NOTICES.md").write_text(
-        "# Licenses and upstream notices\n\n"
-        "This bundle's packaging code and adapters use the [MIT license](LICENSE).\n\n"
-        "Upstream skills, assets, and dependencies retain their own terms. "
-        "Their original notices are preserved in the files below.\n\n" +
+        "# Licenses and upstream notices\n\n" + terms +
         "".join("- [" + path.relative_to(bundle).as_posix() + "](" + path.relative_to(bundle).as_posix() + ")\n"
                 for path in notices)
     )
@@ -230,15 +241,14 @@ def populate_bundle(root, bundle, config, version, snapshot):
         write_json(bundle / relative, value)
     (bundle / "README.md").write_text(
         "# " + config["display_name"] + "\n\n" + config["description"] + "\n\n"
-        "Version " + version + ". This bundle contains " + str(len(catalog)) + " namespaced skills.\n\n"
+        "Version " + version + ". This bundle contains " + str(len(catalog)) +
+        (" namespaced skill.\n\n" if len(catalog) == 1 else " namespaced skills.\n\n") +
         "Install in Claude Code with `claude plugin install " + config["name"] +
         " --marketplace " + config["repository"].removeprefix("https://github.com/") + "`.\n\n"
         "Follow the [installation guide](docs/native-install.md) and "
         "[publishing guide](docs/native-publishing.md). See the "
         "[harness adapter](docs/harnesses.md) for runtime capabilities.\n\n"
-        "See [licenses and upstream notices](THIRD_PARTY_NOTICES.md). "
-        "Upstream copyright and license notices remain under `upstream/`. "
-        "`sources.lock.json` records the original Git revisions. Source symlinks "
+        "See [licenses and upstream notices](THIRD_PARTY_NOTICES.md). " + provenance + " Source symlinks "
         "are materialized as regular files for archive installation.\n"
     )
     if any(path.is_symlink() for path in bundle.rglob("*")):

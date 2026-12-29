@@ -7,13 +7,14 @@ Create a branch named `<type>/<short-kebab-description>` and keep each pull requ
 | Change | Owning files | Regenerate with |
 | --- | --- | --- |
 | Upstream collections, discovery, or license filters | `sources.json` | `python3 scripts/skills.py sync` |
+| Repo-maintained skills such as dstack | `collections/<name>/skills/` | `python3 scripts/skills.py package` |
 | Plugin identity or marketplace metadata | `distribution.json` | `python3 scripts/skills.py package` |
 | OpenCode dependencies | `DEPENDENCIES` in `scripts/package_skills.py` | `python3 scripts/skills.py package` |
 | Installer, sync, or bundle behavior | `scripts/`, `adapters/` | `python3 scripts/skills.py package` |
 | Bundled documentation or assets | `README.md`, `docs/`, `assets/` | `python3 scripts/skills.py package` |
 | GitHub automation or community files | `.github/` | No plugin rebuild |
 
-`plugins/`, the marketplace catalogs, root `package.json`, and the lock files are generated. Submit skill-content fixes to the relevant upstream project, then sync the accepted revision here. Preserve upstream license notices. Review changed license terms before adding a hash to an allowlist.
+`plugins/`, the marketplace catalogs, root `package.json`, and the lock files are generated. Submit fixes for mirrored skills to the relevant upstream project, then sync the accepted revision here. Preserve upstream license notices. Review changed license terms before adding a hash to an allowlist.
 
 To reproduce the recorded source revisions, run `python3 scripts/skills.py sync --locked`.
 

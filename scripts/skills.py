@@ -75,8 +75,24 @@ def relative_path(value):
     return path
 
 
-def sources():
-    config = read_json(ROOT / "sources.json")
+def validate_local_source(root, source):
+    name = source["id"]
+    if source.keys() & {"repository", "ref", "root", "exclude_paths", "license_filter"}:
+        raise SkillError("Local collections cannot use Git source settings: " + name)
+    path = relative_path(source["local_path"])
+    directory = root / path
+    if (len(path.parts) < 2 or path.parts[0] != "collections" or
+        not directory.is_dir() or directory.resolve() != root.resolve() / path):
+        raise SkillError("Expected a local directory under collections/: " + name)
+    # Local inputs include untracked files, unlike snapshots from git archive.
+    for item in directory.rglob("*"):
+        if (item.name in {".git", ".cache", "node_modules", "__pycache__", ".env"} or
+            (item.name.startswith(".env.") and item.name != ".env.example")):
+            raise SkillError("Refusing to bundle local development files: " + str(item))
+
+
+def sources(root=ROOT):
+    config = read_json(root / "sources.json")
     if config.get("version") != 1:
         raise SkillError("Unsupported sources.json version")
     seen = set()
@@ -85,7 +101,14 @@ def sources():
         if not SLUG.fullmatch(name) or name in seen or name == "local":
             raise SkillError("Invalid or duplicate source id: " + name)
         seen.add(name)
-        relative_path(source["root"])
+        if "local_path" in source:
+            validate_local_source(root, source)
+        else:
+            relative_path(source["root"])
+            if not source["repository"] or source["repository"].startswith("-"):
+                raise SkillError("Invalid source repository: " + name)
+            if not source["ref"] or source["ref"].startswith("-"):
+                raise SkillError("Invalid source ref: " + name)
         if "skills_manifest" in source:
             relative_path(source["skills_manifest"])
         else:
@@ -123,14 +146,10 @@ def sources():
                 raise SkillError("Expected a list of license support paths: " + name)
             for path in support_paths:
                 support = relative_path(path)
-                for root in source["skill_roots"]:
-                    root = relative_path(root)
-                    if support.is_relative_to(root) or root.is_relative_to(support):
+                for skill_root in source["skill_roots"]:
+                    skill_root = relative_path(skill_root)
+                    if support.is_relative_to(skill_root) or skill_root.is_relative_to(support):
                         raise SkillError("License support paths must stay outside skill roots: " + name)
-        if not source["repository"] or source["repository"].startswith("-"):
-            raise SkillError("Invalid source repository: " + name)
-        if not source["ref"] or source["ref"].startswith("-"):
-            raise SkillError("Invalid source ref: " + name)
     return config["sources"]
 
 
@@ -406,10 +425,14 @@ def sync(locked=False):
     previous_plugins = managed_plugin_names()
     with tempfile.TemporaryDirectory(prefix=".skills-stage-", dir=ROOT) as temporary:
         stage = Path(temporary)
-        snapshots = {source["id"]: stage / "upstream" / source["id"] for source in configured}
+        snapshots = {}
         entries = {}
         for source in configured:
             name = source["id"]
+            if "local_path" in source:
+                snapshots[name] = ROOT / source["local_path"]
+                continue
+            snapshots[name] = stage / "upstream" / name
             commit = lock["sources"].get(name, {}).get("commit") if locked else None
             if locked and not commit:
                 raise SkillError("No locked commit for " + name)
@@ -454,10 +477,11 @@ def check(check_distribution=True):
     from package_skills import bundle_snapshots, check_package
     configured = sources()
     lock = read_json(ROOT / "sources.lock.json")
-    if set(lock["sources"]) != {source["id"] for source in configured}:
+    upstreams = [source for source in configured if "local_path" not in source]
+    if set(lock["sources"]) != {source["id"] for source in upstreams}:
         raise SkillError("sources.json and sources.lock.json disagree; run sync")
     snapshots = bundle_snapshots(ROOT)
-    for source in configured:
+    for source in upstreams:
         saved = lock["sources"][source["id"]]
         if any(source[key] != saved[key] for key in ("repository", "ref", "root")):
             raise SkillError("Source configuration changed; run sync: " + source["id"])
@@ -470,7 +494,7 @@ def check(check_distribution=True):
     if (ROOT / "skills").exists() or (ROOT / "skills").is_symlink():
         raise SkillError("Legacy root skills/ directory found; run sync to migrate to plugin folders")
     catalog = discover_skills(snapshots, configured)
-    print("Verified {} skills and {} upstream snapshots.".format(len(catalog), len(configured)))
+    print("Verified {} skills and {} upstream snapshots.".format(len(catalog), len(upstreams)))
     if check_distribution:
         check_package(ROOT)
 

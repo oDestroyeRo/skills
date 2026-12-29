@@ -1,0 +1,13 @@
+{
+  "name": "dstack",
+  "version": "1.0.73",
+  "description": "T3 Code workflows for planning, implementing, and independently verifying GitHub and GitLab issues.",
+  "author": {
+    "name": "oDestroyeRo",
+    "url": "https://github.com/oDestroyeRo"
+  },
+  "homepage": "https://github.com/oDestroyeRo/skills",
+  "repository": "https://github.com/oDestroyeRo/skills",
+  "license": "MIT",
+  "skills": "./skills/"
+}
