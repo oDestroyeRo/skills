@@ -110,3 +110,17 @@ test("an unconfirmed or unknown send result leaves the same event for relay", as
     assert.equal(deliveries[0].event.clientRequestId, "wake1");
   }
 });
+
+test("repository wakes require both trusted attempts", async () => {
+  const peer = { ...contact, attempt: "peer" };
+  const routes = new Map([["repo#3", peer]]);
+  for (const [source, target, expected] of [
+    [attempt, "peer", 1], ["stale", "peer", 0], [attempt, "wrong", 0],
+  ]) {
+    const output = wake("repo#3", { task: "repository", attempt: target, sourceAttempt: source });
+    const tools = harness({ status: "idle" }, () => ({ exit_code: 0, output }));
+    await updateAndWake(tools, "release", routes, attempt);
+    assert.equal(tools.sent.length, expected);
+    if (expected) assert.match(tools.sent[0].message, /schedule.py status/);
+  }
+});

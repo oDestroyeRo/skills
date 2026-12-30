@@ -3,11 +3,13 @@
 import argparse
 import hashlib
 import json
+from pathlib import Path
 import sys
 from typing import NamedTuple
 import uuid
 
 sys.dont_write_bytecode = True  # Installed skills must stay immutable.
+from schedule import require_departed
 from ticket import host_id, issue_key, locked, write_atomic
 
 
@@ -221,7 +223,8 @@ def tasks(path, args, run):
         print(f"Working owners ({len(active)})", *active)
         for key, row in rows.items():
             if row.state != "done":
-                print(format_row(key, row._replace(after=" ".join(outstanding(rows, row)))))
+                pending = " ".join(outstanding(rows, row))
+                print(format_row(key, row._replace(note="-" if args.blind else row.note, after=pending)))
         events = ready(rows, run["attempt"])
     else:
         args.limit = min(run["limit"], args.limit or run["limit"])
@@ -249,9 +252,27 @@ def ownership(directory, args, run):
             raise ValueError("Only the current ticket owner may release it")
         if any(row.state in ("working", "waiting") for row in read_rows(directory / "WORK.md", WORK).values()):
             raise ValueError("Finish or retire outstanding tasks before releasing the ticket")
+        require_departed(directory, run)
         path.unlink()
         run = None
     print(json.dumps(dict(directory=str(directory), run=run)))
+
+
+def brief(directory, args, run):
+    role, task, owner, revision = args.brief
+    rows = read_rows(directory / "WORK.md", WORK)
+    row = rows.get(task)
+    if (role not in ("planner", "builder", "checker") or not row or
+            (row.owner, row.revision, row.state) != (owner, int(revision), "working")):
+        raise ValueError("Expected role, task, owner and current working revision")
+    scripts = Path(__file__).resolve().parent
+    print(f"Ticket {args.ticket} on {run['host']}, attempt {run['attempt']}. "
+          f"Role {role}, task {task} revision {revision}, owner {owner}. "
+          f"Orchestrator {run['owner']}. Board {directory}. Scripts {scripts}.")
+    print((scripts.parent / "references" / "assignment.md").read_text().strip())
+    if role == "checker":
+        print("Use work.py --status --blind and verify.py brief SHA only until you submit independent "
+              "findings. Do not open shared files or prior evidence. Start helpers with fresh context.")
 
 
 def main():
@@ -268,6 +289,8 @@ def main():
     actions.add_argument("--inspect", action="store_true", help="Show the ticket directory and active run")
     actions.add_argument("--release", metavar="THREAD", help="Release a stopped ticket attempt")
     actions.add_argument("--status", action="store_true", help="List active work and pending wakes")
+    actions.add_argument("--brief", nargs=4, metavar=("ROLE", "TASK", "OWNER", "REV"))
+    parser.add_argument("--blind", action="store_true", help="Omit handoff text from status")
     actions.add_argument("--queue", nargs=2, metavar=("TASK", "NOTE"), help="Register unclaimed work")
     actions.add_argument("--retire", nargs="+", metavar=("OWNER", "TASK=REV"))
     actions.add_argument("--post", nargs=4, metavar=("ID", "EDITOR", "KIND", "TEXT"))
@@ -279,12 +302,14 @@ def main():
     notes = args.search is not None or args.post or args.edit or args.delete
     if args.limit is not None and args.limit < 1:
         parser.error("Expected a positive --limit")
+    if args.blind and not args.status:
+        parser.error("--blind requires --status")
     if args.kind is not None and args.search is None:
         parser.error("--kind requires --search")
     if args.claim is not None:
         if not args.claim or args.change or args.after or args.limit is None:
             parser.error("Use --claim THREAD --limit N")
-    elif notes or args.status or args.retire or args.queue or args.inspect or args.release is not None:
+    elif notes or args.brief or args.status or args.retire or args.queue or args.inspect or args.release is not None:
         if args.change or args.after or args.limit is not None:
             parser.error("Use one board operation at a time")
     elif len(args.change) != 5:
@@ -293,6 +318,8 @@ def main():
         with locked(args.ticket, require_attempt=not (args.claim or args.inspect)) as (directory, run):
             if args.claim or args.inspect or args.release is not None:
                 ownership(directory, args, run)
+            elif args.brief:
+                brief(directory, args, run)
             elif notes:
                 shared_notes(directory / "NOTES.md", args)
             else:
