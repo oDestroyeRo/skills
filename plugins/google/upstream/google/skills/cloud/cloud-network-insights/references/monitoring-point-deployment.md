@@ -7,21 +7,22 @@ hypervisors (`container`, `helm`, `gce-vm`, `aws-ec2`, `azure-vm`, `vmware`, and
 
 ## Contents
 
--   [1. Download the Bundle](#1-download-the-bundle): Lines 26-61
--   [2. Platform Summary](#2-platform-summary): Lines 65-75
--   [3. Container (c50) Monitoring Point](#3-container-c50-monitoring-point): Lines 79-239
-    -   [Path A: Existing Host](#path-a-existing-host): Lines 88-133
-    -   [Path B: New Compute Engine VM, No SSH](#path-b-new-compute-engine-vm-no-ssh): Lines 135-211
-    -   [Container Notes](#container-notes): Lines 213-239
--   [4. Compute Engine Appliance](#4-compute-engine-appliance): Lines 243-430
-    -   [Step 1: gcloud](#step-1-gcloud): Lines 262-319
-    -   [Step 2: Terraform Bundle](#step-2-terraform-bundle): Lines 321-373
-    -   [Step 3: Google Cloud Marketplace](#step-3-google-cloud-marketplace): Lines 375-404
-    -   [Appliance Notes](#appliance-notes): Lines 406-430
--   [5. AWS and Azure](#5-aws-and-azure): Lines 434-595
-    -   [Terraform](#terraform): Lines 452-595
--   [6. Registration and Status](#6-registration-and-status): Lines 599-615
--   [7. Host Cleanup](#7-host-cleanup): Lines 619-660
+-   [1. Download the Bundle](#1-download-the-bundle): Lines 27-72
+-   [2. Platform Summary](#2-platform-summary): Lines 76-86
+-   [3. Container (c50) Monitoring Point](#3-container-c50-monitoring-point): Lines 90-254
+    -   [Path A: Existing Host](#path-a-existing-host): Lines 100-145
+    -   [Path B: New Compute Engine VM, No SSH](#path-b-new-compute-engine-vm-no-ssh): Lines 147-226
+    -   [Container Notes](#container-notes): Lines 228-254
+-   [4. Compute Engine Appliance](#4-compute-engine-appliance): Lines 258-474
+    -   [Step 1: gcloud](#step-1-gcloud): Lines 277-355
+    -   [Step 2: Terraform Bundle](#step-2-terraform-bundle): Lines 357-414
+    -   [Step 3: Google Cloud Marketplace](#step-3-google-cloud-marketplace): Lines 416-446
+    -   [Appliance Notes](#appliance-notes): Lines 448-474
+-   [5. AWS and Azure](#5-aws-and-azure): Lines 478-666
+    -   [Terraform](#terraform): Lines 518-666
+-   [6. Registration and Status](#6-registration-and-status): Lines 670-686
+-   [7. Host Cleanup](#7-host-cleanup): Lines 690-745
+-   [8. Recreate an Offline Monitoring Point](#8-recreate-an-offline-monitoring-point): Lines 749-860
 
 ## 1. Download the Bundle
 
@@ -49,6 +50,15 @@ hypervisors (`container`, `helm`, `gce-vm`, `aws-ec2`, `azure-vm`, `vmware`, and
     -   `aws-ec2` and `azure-vm` also take `--cloud-deployment-type=terraform`
         (`gcloud` 595.0.0 or later) for a Terraform package instead of the
         CloudFormation or Bicep template (Section 5).
+    -   `gce-vm` (only) takes `--enable-private-connectivity` (`gcloud` 597.0.0
+        or later) for a Terraform package that connects through Private Service
+        Connect instead of the public internet (`container` and `helm` bundles
+        already include `.private.env` and `values.appneta.private.yaml`, so
+        `gcloud` rejects that flag for them). Private Service Connect is
+        supported only for `gce-vm`, `container`, and `helm` Monitoring Points
+        inside Google Cloud VPCs (not `vmware`, `kvm`, `aws-ec2`, or
+        `azure-vm`); see
+        [Broadcom Private Service Connect](https://techdocs.broadcom.com/us/en/ca-enterprise-software/it-operations-management/appneta-for-google-cloud-network-insights/GA/appliance-overview/managing-monitoring-points/appliance-private-connections.html).
 
 2.  **Keep the Bundle Private**: Save it in `WORK_DIR` (a private directory from
     `mktemp -d`). It contains the Monitoring Point's keys, so never print it or
@@ -56,9 +66,10 @@ hypervisors (`container`, `helm`, `gce-vm`, `aws-ec2`, `azure-vm`, `vmware`, and
 
 3.  **Inspect Extracted Bundle and Official Documentation**: After extracting
     the archive (`.tar.gz` or `.zip`), read the files inside it (`README.md`,
-    `./setup.sh --help`, `template.yaml`, `main.bicep`, or `variables.tf`, but
-    never `terraform.tfvars`, which holds the device key) and the setup guide
-    for the type in Section 2.
+    `./setup.sh --help`, `template.yaml`, `main.bicep`, or `variables.tf`) and
+    the setup guide for the type in Section 2. Never print `terraform.tfvars`,
+    `appneta-parameters.json`, or `appneta.bicepparam`, not even to fill in
+    their values: they hold the device key.
 
 --------------------------------------------------------------------------------
 
@@ -70,7 +81,7 @@ hypervisors (`container`, `helm`, `gce-vm`, `aws-ec2`, `azure-vm`, `vmware`, and
 | `helm` | Kubernetes / GKE / EKS / AKS (`c50-Kubernetes (Helm)`) | `helm.HOSTNAME.tar.gz` (extracts to `HOSTNAME/` with `values.appneta.yaml`, `values.appneta.private.yaml`, and chart files; lock `values.appneta*.yaml` to `0600` since they hold `deviceKey`) → `cd HOSTNAME`, inspect `README.md` for the chart path (typically `.`), and run `helm install RELEASE_NAME . -f values.appneta.yaml --namespace NAMESPACE --create-namespace` (use `-f values.appneta.private.yaml` for Private Service Connect; set `RELEASE_NAME` to a unique per-MP lowercase DNS-1123 name of at most 53 characters, such as `HOSTNAME` when it fits—never reuse a shared release name with `helm upgrade --install`, which overwrites an existing Monitoring Point); locate namespace/workload via `kubectl get statefulsets -A -l app=c50` and inspect `statefulsets` / `pods` | • [Google Cloud: Deploy Container MPs](https://docs.cloud.google.com/network-intelligence-center/docs/cloud-network-insights/deploy-container-monitoring-points.md)<br>• [Broadcom: c50-Kubernetes (Helm) Setup](https://techdocs.broadcom.com/us/en/ca-enterprise-software/it-operations-management/appneta-for-google-cloud-network-insights/GA/appliance-overview/kubernetes-mp-intro/kubernetes-setup/kubernetes-mp-setup-cmp.html)<br>• [Broadcom: c50-Kubernetes (Helm) Troubleshooting](https://techdocs.broadcom.com/us/en/ca-enterprise-software/it-operations-management/appneta-for-google-cloud-network-insights/GA/appliance-overview/kubernetes-mp-intro/kubernetes-setup/kubernetes-mp-troubleshooting-connectivity-to-appneta.html)<br>• [Broadcom: c50-Kubernetes (Helm) View Status](https://techdocs.broadcom.com/us/en/ca-enterprise-software/it-operations-management/appneta-for-google-cloud-network-insights/GA/appliance-overview/kubernetes-mp-intro/kubernetes-access/kubernetes-mp-view-monitoring-point-status.html) |
 | `gce-vm` | Compute Engine Appliance (`Google CE`) | `gcloud` with the appliance image and a generated `mp-config` (default); Terraform with `terraform.HOSTNAME.zip`, if the user wants it ([Step 2: Terraform Bundle](#step-2-terraform-bundle)); or Google Cloud Marketplace, only on request (see [Compute Engine Appliance](#4-compute-engine-appliance)) | • [Google Cloud: Deploy GCE MPs](https://docs.cloud.google.com/network-intelligence-center/docs/cloud-network-insights/deploy-gce-monitoring-points.md)<br>• [Broadcom: GCE Terraform Setup](https://techdocs.broadcom.com/us/en/ca-enterprise-software/it-operations-management/appneta-for-google-cloud-network-insights/GA/appliance-overview/gce-mp-intro/gce-setup/gce-mp-setup-cloud-mp.html#mp-setup-cmp_deploy-terraform)<br>• [Broadcom: GCE Marketplace Setup](https://techdocs.broadcom.com/us/en/ca-enterprise-software/it-operations-management/appneta-for-google-cloud-network-insights/GA/appliance-overview/gce-mp-intro/gce-setup/gce-mp-setup-cloud-mp.html#mp-setup-cmp_deploy-marketplace)<br>• [Broadcom: Google CE Troubleshooting](https://techdocs.broadcom.com/us/en/ca-enterprise-software/it-operations-management/appneta-for-google-cloud-network-insights/GA/appliance-overview/gce-mp-intro/gce-setup/gce-mp-troubleshooting-connectivity-to-appneta.html) |
 | `aws-ec2` | AWS EC2 (`AWS EC2`) | AWS CloudFormation (default): `cloudformation.HOSTNAME.zip` (`template.yaml` + `appneta-parameters.json`) → `aws cloudformation create-stack --region REGION --stack-name STACK_NAME --template-body file://template.yaml --parameters file://appneta-parameters.json --capabilities CAPABILITY_IAM` (or AWS Quick-Create Link); or Terraform (`--cloud-deployment-type=terraform`): `terraform.HOSTNAME.zip` → `terraform init` and `terraform apply` (see [AWS and Azure](#5-aws-and-azure)) | • [Google Cloud: Deploy AWS MPs](https://docs.cloud.google.com/network-intelligence-center/docs/cloud-network-insights/deploy-aws-monitoring-points.md)<br>• [Broadcom: AWS EC2 Setup](https://techdocs.broadcom.com/us/en/ca-enterprise-software/it-operations-management/appneta-for-google-cloud-network-insights/GA/appliance-overview/aws-ec2-mp-intro/aws-ec2-setup/aws-ec2-mp-setup-cloud-mp.html)<br>• [Broadcom: AWS EC2 Troubleshooting](https://techdocs.broadcom.com/us/en/ca-enterprise-software/it-operations-management/appneta-for-google-cloud-network-insights/GA/appliance-overview/aws-ec2-mp-intro/aws-ec2-setup/aws-ec2-mp-troubleshooting-connectivity-to-appneta.html) |
-| `azure-vm` | Microsoft Azure VM (`Azure VM`) | Azure Bicep (default): `bicep.HOSTNAME.zip` (`main.bicep` + `appneta.bicepparam`) → `az deployment group create --resource-group RESOURCE_GROUP --template-file main.bicep --parameters appneta.bicepparam`; or Terraform (`--cloud-deployment-type=terraform`): `terraform.HOSTNAME.zip` → `terraform init` and `terraform apply` (see [AWS and Azure](#5-aws-and-azure)). Verify NSG outbound TCP `443`, UDP `123`, DNS `53` if provisioning times out | • [Google Cloud: Deploy Azure MPs](https://docs.cloud.google.com/network-intelligence-center/docs/cloud-network-insights/deploy-azure-monitoring-points.md)<br>• [Broadcom: Azure Setup](https://techdocs.broadcom.com/us/en/ca-enterprise-software/it-operations-management/appneta-for-google-cloud-network-insights/GA/appliance-overview/azure-vm-mp-intro/azure-vm-setup/azure-vm-mp-setup-cloud-mp.html)<br>• [Broadcom: Azure VM Troubleshooting](https://techdocs.broadcom.com/us/en/ca-enterprise-software/it-operations-management/appneta-for-google-cloud-network-insights/GA/appliance-overview/azure-vm-mp-intro/azure-vm-setup/azure-vm-mp-troubleshooting-connectivity-to-appneta.html) |
+| `azure-vm` | Microsoft Azure VM (`Azure VM`) | Azure Bicep (default): `bicep.HOSTNAME.zip` (`main.bicep` + `appneta.bicepparam`) → `az deployment group create --resource-group RESOURCE_GROUP --template-file main.bicep --parameters appneta.bicepparam --output none` (without `--output none`, it prints the device key); or Terraform (`--cloud-deployment-type=terraform`): `terraform.HOSTNAME.zip` → `terraform init` and `terraform apply` (see [AWS and Azure](#5-aws-and-azure)). Verify NSG outbound TCP `443`, UDP `123`, DNS `53` if provisioning times out | • [Google Cloud: Deploy Azure MPs](https://docs.cloud.google.com/network-intelligence-center/docs/cloud-network-insights/deploy-azure-monitoring-points.md)<br>• [Broadcom: Azure Setup](https://techdocs.broadcom.com/us/en/ca-enterprise-software/it-operations-management/appneta-for-google-cloud-network-insights/GA/appliance-overview/azure-vm-mp-intro/azure-vm-setup/azure-vm-mp-setup-cloud-mp.html)<br>• [Broadcom: Azure VM Troubleshooting](https://techdocs.broadcom.com/us/en/ca-enterprise-software/it-operations-management/appneta-for-google-cloud-network-insights/GA/appliance-overview/azure-vm-mp-intro/azure-vm-setup/azure-vm-mp-troubleshooting-connectivity-to-appneta.html) |
 | `vmware` | VMware vSphere / ESXi OVA (`v35-VMware`) | `vmware.HOSTNAME.zip` (`parameters.json` / `ovf-env.xml`) → Deploy Broadcom v35 OVA template in vSphere Client; log in to its Web Admin UI and check (in **General** > **Monitoring Point Connected**, **System Status** > **System Time** and **NTP Synchronized**, **Network State** > **eth0**, and **Monitoring Point Health** > **Server Reachability**) | • [Google Cloud: Deploy VMware and KVM MPs](https://docs.cloud.google.com/network-intelligence-center/docs/cloud-network-insights/deploy-vms-monitoring-points.md)<br>• [Broadcom: vSphere OVA Setup](https://techdocs.broadcom.com/us/en/ca-enterprise-software/it-operations-management/appneta-for-google-cloud-network-insights/GA/appliance-overview/v35-vmware-mp-intro/v35-vmware-setup/v35-vmware-mp-setup-v35-vmware.html)<br>• [Broadcom: v35-VMware Troubleshooting](https://techdocs.broadcom.com/us/en/ca-enterprise-software/it-operations-management/appneta-for-google-cloud-network-insights/GA/appliance-overview/v35-vmware-mp-intro/v35-vmware-setup/v35-vmware-mp-troubleshooting-connectivity-to-appneta.html)<br>• [Broadcom: v35-VMware Server Reachability Test](https://techdocs.broadcom.com/us/en/ca-enterprise-software/it-operations-management/appneta-for-google-cloud-network-insights/GA/appliance-overview/v35-vmware-mp-intro/v35-vmware-management/v35-vmware-mp-check-server-reachability.html) |
 | `kvm` | Linux KVM / QEMU QCOW2 (`v35-KVM`) | `kvm.HOSTNAME.zip` (`config.iso`) → Import Broadcom QCOW2 disk image into KVM/libvirt with `config.iso` attached; log in to its Web Admin UI and check (in **General** > **Monitoring Point Connected**, **System Status** > **System Time** and **NTP Synchronized**, **Network State** > **eth0**, and **Monitoring Point Health** > **Server Reachability**) | • [Google Cloud: Deploy VMware and KVM MPs](https://docs.cloud.google.com/network-intelligence-center/docs/cloud-network-insights/deploy-vms-monitoring-points.md)<br>• [Broadcom: KVM QCOW2 Setup](https://techdocs.broadcom.com/us/en/ca-enterprise-software/it-operations-management/appneta-for-google-cloud-network-insights/GA/appliance-overview/v35-kvm-mp-intro/v35-kvm-setup/v35-kvm-mp-setup-v35-kvm.html)<br>• [Broadcom: v35-KVM Troubleshooting](https://techdocs.broadcom.com/us/en/ca-enterprise-software/it-operations-management/appneta-for-google-cloud-network-insights/GA/appliance-overview/v35-kvm-mp-intro/v35-kvm-setup/v35-kvm-mp-troubleshooting-connectivity-to-appneta.html)<br>• [Broadcom: v35-KVM Server Reachability Test](https://techdocs.broadcom.com/us/en/ca-enterprise-software/it-operations-management/appneta-for-google-cloud-network-insights/GA/appliance-overview/v35-kvm-mp-intro/v35-kvm-management/v35-kvm-mp-check-server-reachability.html) |
 
@@ -80,10 +91,11 @@ hypervisors (`container`, `helm`, `gce-vm`, `aws-ec2`, `azure-vm`, `vmware`, and
 
 The container Monitoring Point runs two containers (`sequencer` and `talos`) on
 a Linux host with Docker or Podman. It authenticates to AppNeta with the keys in
-its bundle, so its host needs outbound internet access but no service account.
-On Google Cloud without a suitable host, confirm with the user before creating a
-small VM (for example `e2-medium` with Debian 12, in the zone they want to
-measure from), and use Path B.
+its bundle, so its host needs outbound internet access (or Private Service
+Connect in a Google Cloud VPC) but no service account. On Google Cloud without a
+suitable host, confirm with the user before creating a small VM (for example
+`e2-medium` with Debian 12, in the zone they want to measure from), and use
+Path B.
 
 ### Path A: Existing Host
 
@@ -152,8 +164,8 @@ read access to the VM can read its metadata.
     ```
 
 2.  Save this startup script unchanged as `WORK_DIR/c50-startup.sh`, for example
-    with a file-writing tool. It installs Docker, unpacks the bundle from
-    metadata, runs `setup.sh install` from inside the bundle directory, and
+    with a file-writing tool. It installs Docker if missing, unpacks the bundle
+    from metadata, runs `setup.sh install` from inside the bundle directory, and
     retries once if the installer exits with code 5 after updating itself:
 
 ```bash
@@ -162,7 +174,7 @@ read access to the VM can read its metadata.
 set -o pipefail
 [ -f /opt/cni/.installed ] && exit 0
 export DEBIAN_FRONTEND=noninteractive
-apt-get update && apt-get -o DPkg::Lock::Timeout=300 install -y docker.io || exit 1
+command -v docker >/dev/null 2>&1 || { apt-get update && apt-get -o DPkg::Lock::Timeout=300 install -y docker.io; } || exit 1
 umask 077
 install -d -m 700 /opt/cni && cd /opt/cni || exit 1
 curl -sf --max-time 30 -H "Metadata-Flavor: Google" \
@@ -179,10 +191,13 @@ exit "$rc"
 
 3.  Confirm VM creation and billing with the user (`SKILL.md` Rule 4), then
     create the VM. It gets an ephemeral external IP for outbound access; add
-    `--no-address` when the subnet uses Cloud NAT or external IPs are forbidden
-    (note: if you switch from `--network`/`--subnet` to `--network-interface`,
-    put `,no-address` inside `--network-interface=...` instead because top-level
-    `--no-address` is ignored):
+    `--no-address` when the subnet uses Cloud NAT or forbids external IPs (on a
+    Private Service Connect subnet without internet egress, deploy the `gce-vm`
+    appliance in Section 4 instead, because `debian-12` cannot run
+    `apt-get install docker.io` without egress; if you switch from
+    `--network`/`--subnet` to `--network-interface`, put `,no-address` inside
+    `--network-interface=...` instead because top-level `--no-address` is
+    ignored):
 
     ```bash
     gcloud services enable compute.googleapis.com --project=PROJECT_ID
@@ -294,9 +309,30 @@ metadata, so its VM needs no service account.
     `grep -c '^configurations:' WORK_DIR/mp-config.yaml` (expect `1`). To add
     another appliance, reuse this file or generate it again; don't read it back
     from an existing VM's metadata.
+
+    For Private Service Connect (requires the three PSC endpoints in the VPC;
+    see
+    [Broadcom: Google CE Private Service Connect](https://techdocs.broadcom.com/us/en/ca-enterprise-software/it-operations-management/appneta-for-google-cloud-network-insights/GA/appliance-overview/gce-mp-intro/gce-configuration/gce-mp-private-connections.html)),
+    copy the snippet from the Google Cloud console with **Connect via Private
+    Service Connect (PSC)** selected, or call `generateMonitoringPointConfig`
+    with `GCP_TOKEN` from [Terraform](#terraform), step 1 (`gcloud` has no
+    Private Service Connect flag on `generate-monitoring-point-config`; never
+    pass the bearer token in `-H`):
+
+    ```bash
+    curl -sSf --connect-timeout 10 --max-time 30 \
+      -K <(printf 'header = "Authorization: Bearer %s"\n' "$GCP_TOKEN") \
+      "https://networkmanagement.googleapis.com/v1/projects/PROJECT_ID/locations/global/networkMonitoringProviders/PROVIDER_ID:generateMonitoringPointConfig?privateConnectivityEnabled=true" \
+      | python3 -c 'import json,sys,yaml; sys.stdout.write(yaml.safe_dump(json.load(sys.stdin)["config"], default_flow_style=False, sort_keys=False))' \
+      > WORK_DIR/mp-config.yaml
+    ```
+
+    If Python's `yaml` module is missing, copy the console snippet with
+    **Connect via Private Service Connect (PSC)** selected instead.
 3.  Confirm VM creation and billing with the user (`SKILL.md` Rule 4), then
-    create the VM. To omit the external IP (for example, on a Cloud NAT subnet
-    or when external IPs are forbidden), append `,no-address` **inside**
+    create the VM. To omit the external IP (for example, on a Cloud NAT or
+    Private Service Connect subnet, or when external IPs are forbidden), append
+    `,no-address` **inside**
     `--network-interface=network=NETWORK,subnet=SUBNET,nic-type=GVNIC,no-address`
     — passing top-level `--no-address` alongside `--network-interface` is
     silently ignored by `gcloud` and still attaches a public IP:
@@ -326,7 +362,12 @@ device key, so deploy it like the AWS and Azure packages
 not `WORK_DIR`, with a saved plan whose output is never printed.
 
 1.  Extract `terraform.HOSTNAME.zip` (Step 1, item 1) into its own directory,
-    following the notes in [Terraform](#terraform), step 2:
+    following the notes in [Terraform](#terraform), step 2. For Private Service
+    Connect, pass `--enable-private-connectivity` (`gcloud` 597.0.0 or later)
+    to `download-install-script`, or on older `gcloud` run the `GCP_TOKEN` and
+    `curl -K` command from [Terraform](#terraform), step 1 with
+    `monitoringPointType=GCE_VM`, `hostname=HOSTNAME`, and
+    `privateConnectivityEnabled=true`:
 
     ```bash
     mkdir -m 700 ~/cni-mp-HOSTNAME && unzip -q WORK_DIR/terraform.HOSTNAME.zip -d ~/cni-mp-HOSTNAME &&
@@ -348,9 +389,9 @@ not `WORK_DIR`, with a saved plan whose output is never printed.
     Keep `create_firewall_rules = false` unless the user explicitly approves
     the module's default, `true`, which opens `0.0.0.0/0` and `::/0`
     dual-ended ingress (`SKILL.md` Rule 7). The module assigns no external IP
-    by default, so keep `external_ipv4_addresses` unless the subnet has Cloud
-    NAT. It uses the Compute Engine default service account unless
-    `service_account_email` is set.
+    by default, so keep `external_ipv4_addresses` unless the subnet uses Cloud
+    NAT or Private Service Connect. It uses the Compute Engine default service
+    account unless `service_account_email` is set.
 
 3.  Initialize, save the plan without printing it, list what it will create,
     and confirm that list with the user (`SKILL.md` Rule 4):
@@ -381,10 +422,11 @@ the exact error:
 1.  In the Google Cloud console, open **Network Intelligence Center** > **Cloud
     Network Insights** > **Monitoring Points**, click **Add Monitoring Point**,
     set **Platform Type** to **Google Cloud**, click **Continue**, enter
-    `HOSTNAME` as the **Hostname**, click **Continue**, select **Google Cloud
-    Marketplace** and the project, copy the **Monitoring point configuration**
-    snippet with its copy button, and click **Open through Google Cloud
-    Marketplace**.
+    `HOSTNAME` as the **Hostname**, optionally select **Connect via Private
+    Service Connect (PSC)** if your VPC has the PSC endpoints, click
+    **Continue**, select **Google Cloud Marketplace** and the project, copy the
+    **Monitoring point configuration** snippet with its copy button, and click
+    **Open through Google Cloud Marketplace**.
 2.  Click **Get Started**. If the listing asks you to accept its terms, follow
     `SKILL.md` Rule 3: with a browser tool, summarize their main points (who
     provides the product, pricing, and license), say that the listing's full
@@ -393,10 +435,10 @@ the exact error:
     enable the Infrastructure Manager API (`config.googleapis.com`) if
     prompted.
 3.  Select a deployment service account and an instance service account. Under
-    **Network interfaces**, assign an external IP unless the subnet has Cloud
-    NAT, paste the snippet into **Monitoring Point configuration**, and click
-    **Deploy**. Choosing **New account** grants IAM roles, so confirm that with
-    the user first.
+    **Network interfaces**, assign an external IP unless the subnet uses Cloud
+    NAT or Private Service Connect, paste the snippet into **Monitoring Point
+    configuration**, and click **Deploy**. Choosing **New account** grants IAM
+    roles, so confirm that with the user first.
 
 Success signal: the deployment finishes and `HOSTNAME` appears in
 `monitoring-points list`. If the form can't detect the default service account,
@@ -413,7 +455,9 @@ offer Step 1 instead of retrying.
     fails. Don't hand-copy `mp_config` out of `terraform.tfvars` either; it's
     HCL (unicode escapes such as `\u003d`, no commas between some keys).
 -   **Networking**: The appliance needs outbound internet access to AppNeta
-    (see [Broadcom Firewall Configuration](https://techdocs.broadcom.com/us/en/ca-enterprise-software/it-operations-management/appneta-for-google-cloud-network-insights/GA/appliance-firewall.html)).
+    (see [Broadcom Firewall Configuration](https://techdocs.broadcom.com/us/en/ca-enterprise-software/it-operations-management/appneta-for-google-cloud-network-insights/GA/appliance-firewall.html)),
+    or Private Service Connect endpoints in the VPC (see
+    [Broadcom Private Service Connect](https://techdocs.broadcom.com/us/en/ca-enterprise-software/it-operations-management/appneta-for-google-cloud-network-insights/GA/appliance-overview/managing-monitoring-points/appliance-private-connections.html)).
     `gcloud compute instances create` assigns an ephemeral external IP unless
     you pass `no-address` (and when `--network-interface=...` is used,
     `,no-address` MUST be embedded inside `--network-interface=...`, because
@@ -447,7 +491,29 @@ With either method, the packages limit the VM name, so `HOSTNAME` must have
 2-64 characters on AWS and 2-30 on Azure; if the user's name is too long, ask
 for a shorter one before you download anything. The VM needs outbound internet
 access to AppNeta, and single-ended tests need no inbound rules (`SKILL.md`
-Rule 7).
+Rule 7). By default, the native templates open the test ports, and SSH on
+Azure, to the whole internet: unless the user approves that, set `IngressCidr`
+to an internal range on AWS and `createNsg` to `false` on Azure.
+
+The native templates' parameter files hold the device key, so set your values
+without printing them. On AWS, merge them into the file with `jq` (`CreateEip1`
+gives the VM a public IP; leave it out if the subnet uses a NAT gateway):
+
+```bash
+(umask 077 && jq '. + [
+    {"ParameterKey": "VpcId", "ParameterValue": "VPC_ID"},
+    {"ParameterKey": "Subnet1Id", "ParameterValue": "SUBNET_ID"},
+    {"ParameterKey": "CreateEip1", "ParameterValue": "true"},
+    {"ParameterKey": "IngressCidr", "ParameterValue": "VPC_CIDR"}]
+  | group_by(.ParameterKey) | map(last)' \
+  appneta-parameters.json > params.tmp) && mv params.tmp appneta-parameters.json
+```
+
+On Azure, leave `appneta.bicepparam` as it is and pass your values after it
+(Azure CLI 2.54.0 or later), such as `--parameters appneta.bicepparam
+--parameters location=LOCATION createNsg=false`. Also pass `adminSshPublicKeys`
+and `networkInterfaces` as JSON arrays: they're required, but the file leaves
+them empty (`main.bicep` describes them).
 
 ### Terraform
 
@@ -503,8 +569,11 @@ Check these first, and ask the user to fix anything that's missing:
     `terraform` commands below set `umask 077` for the plan and state files.
     Never print them or run `terraform show` (except as in step 4), `terraform
     state show`, or `terraform console` there; `terraform output` and
-    `terraform state list` are safe. The VM's user data holds the key too, so
-    don't read it (`aws ec2 describe-instance-attribute --attribute userData`,
+    `terraform state list` are safe. To see which variables `terraform.tfvars`
+    sets, print only their names: `grep -oE '^[a-z_]+ *=' terraform.tfvars`.
+    Don't print the file with masked values: `mp_config` spans several lines,
+    so a mask can miss the key. The VM's user data holds the key too, so don't
+    read it (`aws ec2 describe-instance-attribute --attribute userData`,
     `az vm show --include-user-data`).
 
 3.  Write the user's values to `cni.auto.tfvars` in that directory (with a
@@ -571,7 +640,9 @@ Check these first, and ask the user to fix anything that's missing:
 
 4.  Initialize, save the plan without printing it (a printed plan shows the
     device key), and list what it will create. Confirm that list with the
-    user, with its billing and security impact (`SKILL.md` Rule 4):
+    user, with its billing and security impact, even if the request was
+    detailed: the plan also creates resources that the user didn't name, such
+    as a public IP, so the shortcut in `SKILL.md` Rule 4 doesn't apply:
 
     ```bash
     cd ~/cni-mp-HOSTNAME && umask 077 && terraform init -input=false &&
@@ -653,8 +724,137 @@ the policies, or after turning Cloud Network Insights off):
 -   **Helm**: check the exact release name first with `helm list --namespace
     NAMESPACE`, then run `helm uninstall RELEASE_NAME --namespace NAMESPACE`.
     **Container on a host that stays**: `./setup.sh uninstall` in the bundle
-    directory. **AWS or Azure templates**: delete the CloudFormation stack or
-    the Azure deployment.
+    directory.
+-   **AWS or Azure templates**: delete the CloudFormation stack. On Azure, first
+    look for the deployment stack that manages the VM, and list its resources in
+    your confirmation, because deleting it deletes them all:
+
+    ```bash
+    az stack group list --resource-group RESOURCE_GROUP --query "[].name" --output tsv
+    az stack group show --name STACK --resource-group RESOURCE_GROUP --query "resources[].id" --output tsv
+    ```
+
+    After the user's yes, delete it with `az stack group delete --name STACK
+    --resource-group RESOURCE_GROUP --action-on-unmanage deleteResources --yes`.
+    If no stack manages the VM, delete the VM and the disk, network interface,
+    public IP, and network security group that were created with it. Deleting a
+    Bicep deployment removes only its history entry.
+
 -   **Firewall rules**: delete only rules you created, such as `gcloud compute
     firewall-rules delete RULE_NAME --project=PROJECT_ID --quiet` (once
     confirmed or covered by `SKILL.md` Rule 4's deletion exceptions).
+
+--------------------------------------------------------------------------------
+
+## 8. Recreate an Offline Monitoring Point
+
+Recreate a Compute Engine (`gce-vm`), AWS (`aws-ec2`), or Azure (`azure-vm`)
+Monitoring Point when its VM is gone or can't be fixed. The new VM takes over
+its ID and hostname, so its history stays, and its monitoring and alert
+policies keep working. A new Monitoring Point starts with a new ID and no
+history. Never delete the old one's record in AppNeta: that erases its ID and
+history. For the other types:
+
+-   **Container or Helm**: point the user to
+    [Recreate Monitoring Points](https://docs.cloud.google.com/network-intelligence-center/docs/cloud-network-insights/recreate-monitoring-points.md)
+    instead of deploying a new one.
+-   **VMware or KVM**: these can't be recreated. Say so, and offer to deploy a
+    new one under another name.
+
+1.  **Check it.** Get its `MONITORING_POINT_ID` (the last segment of `name`),
+    type, and status from `monitoring-points list`. If its VM is only stopped,
+    offer to start it instead. If it's `ONLINE`, say that it can't be
+    recreated. If the user wants a new VM for it anyway, ask whether to stop
+    the old one now and delete it in step 4. After a yes, do step 2, stop the
+    VM, and wait until the Monitoring Point is `OFFLINE` before step 3.
+
+    To wait for a state here, run the polling loop (`SKILL.md` Section 2) on
+    the ID: replace `displayName` with `name.basename()`, and `HOSTNAME` with
+    `MONITORING_POINT_ID`.
+2.  **Note its settings**, because the package doesn't keep them: project, zone
+    or region, network, subnet, external IP, network tags, proxy, CA
+    certificate, and Private Service Connect. Even if the VM is gone, the
+    Monitoring Point's `host` has its project, zone, and network; use them to
+    look for the VM, and ask the user for the rest. `HOSTNAME` is the Monitoring
+    Point's `hostname`, usually the same as its `displayName`. For Compute
+    Engine, `VM_PROJECT_ID` is the project in `host`, usually `PROJECT_ID`; use
+    it for the old VM and the new one. If you can't check these, don't leave
+    placeholders: write the user's names into every command and confirmation,
+    and say what to change if `describe` shows others:
+
+    ```bash
+    gcloud network-management network-monitoring-providers monitoring-points describe MONITORING_POINT_ID \
+      --network-monitoring-provider=PROVIDER_ID --location=global --project=PROJECT_ID --format="yaml(hostname,host)"
+    gcloud compute instances describe HOSTNAME --zone=ZONE --project=VM_PROJECT_ID \
+      --format="yaml(status,zone,tags.items,networkInterfaces)"
+    ```
+
+    Never print the VM's metadata or user data, or the parameters of its
+    CloudFormation stack or Azure deployment: they hold the device key. To check
+    a CloudFormation stack, run `aws cloudformation describe-stacks` only with
+    `--query "Stacks[].StackStatus"`.
+
+    Before you stop or delete anything, also make sure that you can deploy the
+    new VM: Compute Engine needs Terraform 1.5.7 or later; AWS and Azure need
+    their CLI signed in, and Terraform 1.10 or later if the user chose it.
+3.  **Download its package** before you delete anything, so that the old VM
+    stays if this fails. It always fails while the Monitoring Point is
+    `ONLINE`. The command works for these types too, even if its `--help`
+    mentions only container Monitoring Points. Leave out `--hostname`: the name
+    stays, and any other name is rejected. For AWS and Azure, ask for the
+    deployment method first, as in [AWS and Azure](#5-aws-and-azure); it can
+    differ from the old one:
+
+    ```bash
+    gcloud network-management network-monitoring-providers monitoring-points download-recreate-install-script \
+      --network-monitoring-provider=PROVIDER_ID --location=global --project=PROJECT_ID \
+      --monitoring-point=MONITORING_POINT_ID --output-file=WORK_DIR/PACKAGE && unzip -tq WORK_DIR/PACKAGE
+    ```
+
+    | Type | `PACKAGE` | Extra flag (`gcloud` 597.0.0 or later) |
+    | :--- | :--- | :--- |
+    | Compute Engine | `terraform.HOSTNAME.zip` | `--enable-private-connectivity` if it used Private Service Connect |
+    | AWS | `cloudformation.HOSTNAME.zip` | `--cloud-deployment-type=terraform`, for `terraform.HOSTNAME.zip` |
+    | Azure | `bicep.HOSTNAME.zip` | `--cloud-deployment-type=terraform`, for `terraform.HOSTNAME.zip` |
+
+    If you need an extra flag and `gcloud` is older or rejects it, use the REST
+    API: run the token and `curl` commands from [Terraform](#terraform), step 1,
+    with this URL. `OPTION` is `privateConnectivityEnabled=true` or
+    `cloudDeploymentType=TERRAFORM`:
+
+    ```text
+    https://networkmanagement.googleapis.com/v1/projects/PROJECT_ID/locations/global/networkMonitoringProviders/PROVIDER_ID/monitoringPoints/MONITORING_POINT_ID:downloadRecreateInstallScript?OPTION
+    ```
+
+    Then check the file with `unzip -tq` too, because an error can also come
+    with `200`. If `unzip` reports that the file isn't a zip archive, it holds
+    an error message, which you can read.
+4.  **Remove the old VM** and everything deployed with it, such as a
+    Marketplace deployment, stack, disk, or network interface, even if the VM
+    itself is gone: two VMs with the same ID can cause monitoring issues, and
+    leftovers can block the new deployment. If you can't check this yourself,
+    ask the user.
+
+    -   List what you'll delete, say that it's permanent, and wait for an
+        explicit yes (`SKILL.md` Rule 4).
+    -   Delete only that, with the commands in [Host Cleanup](#7-host-cleanup).
+        Keep the policies and the AppNeta record. Then wait until the
+        Monitoring Point is `OFFLINE`.
+
+5.  **Deploy the package** like a new one, with the settings from step 2. Skip
+    the download in the linked sections: `download-install-script` makes a
+    package with a new ID.
+
+    -   **Compute Engine**: only with [Terraform](#step-2-terraform-bundle).
+        `generate-monitoring-point-config` and Google Cloud Marketplace
+        register a new Monitoring Point. Set `network_tags` to the old VM's
+        tags, and leave out `external_ipv4_addresses` if it had no external IP.
+    -   **AWS or Azure**: as in [AWS and Azure](#5-aws-and-azure), but not with
+        an AWS Quick-Create link.
+
+    Extract a Terraform package into a new directory, such as
+    `~/cni-mp-HOSTNAME-recreated`, and use it in all later commands:
+    `~/cni-mp-HOSTNAME` can hold the state of the old deployment.
+6.  **Confirm** with the polling loop that the same `MONITORING_POINT_ID` is
+    `ONLINE`, usually 2-5 minutes after the VM is created. Then check in
+    `monitoring-points list` that no second Monitoring Point has its name.
