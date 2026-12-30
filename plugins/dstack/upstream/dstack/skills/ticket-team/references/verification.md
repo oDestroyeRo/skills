@@ -1,13 +1,13 @@
 # Verification and delivery
 
-Run [verify.py](../scripts/verify.py) from the ticket checkout, using its absolute path as `verify` and the [claimed host and attempt](coordination.md). A nonzero exit, interrupted command or incomplete response blocks the corresponding step. Keep the plugin version consistent across an attempt. Only the runner writes `PROOF.json`, `WRITERS.json` and round archives.
+Run [verify.py](../scripts/verify.py) from the ticket checkout, using its absolute path as `verify` and the [pinned host and shared attempt](coordination.md). A nonzero exit, interrupted command or incomplete response blocks the corresponding step. Keep the plugin version consistent across an attempt. Only the runner writes `PROOF.json`, `WRITERS.json` and round archives.
 
 ## Freeze the plan
 
 Start `CHECKS.md` with this exact table. Include at least one local requirement. Use a single line per row, escape literal pipes as `&#124;` and put discussion below a separate `## Talk` heading. Use `test` for automated tests, `command` for exit-status checks and `inspect` for source review. Never reclassify tests to evade reporting.
 
 ```md
-| ID | Kind | What must be true | Builder evidence | Checker result |
+| ID | Kind | What must be true | Implementation evidence | Independent result |
 | --- | --- | --- | --- | --- |
 | C1 | test | A retry preserves the request ID | | |
 | C2 | inspect | Retry logs omit the request body | | |
@@ -26,64 +26,70 @@ python3 "$verify" "$ticket" plan --base main --remote origin --delivery merge \
 
 Choose the permitted delivery boundary. `local` is the default. `review` permits publication only. `merge` requires a [queue turn](scheduling.md) once ready. Add `--close` only for authorized issue closure. Repeat `--after-merge` and `--accept` as needed and omit inapplicable requirements. Preserve the full plan on every replay. A held deployment, release, companion change or live check belongs to its actual stage. Never give it a local pass.
 
-The planner owns the requirements. Discuss corrections under Talk, preserve every ID and required job and repeat the complete plan. Only the user can change the requested scope. Identical plan and candidate calls preserve receipts. A changed plan, SHA, pinned base, roster or exception starts a fresh round. Before replacing evidence, the runner archives the previous proof and available board files under `history/`. Preserve them as history only. When upgrading an older board, stop its prior writers, preserve the original files, reconcile all requirements and register the full new plan. Never import earlier receipts into an upgraded round.
+Claim the requirements task before editing the table. Discuss corrections under Talk, preserve every ID and required job and repeat the complete plan. Only the user can change the requested scope. Identical plan and candidate calls preserve receipts. A changed plan, SHA, pinned base, roster or exception starts a fresh round. Before replacing evidence, the runner archives the previous proof and available board files under `history/`. Preserve them as history only. When upgrading an older board, stop its prior writers, preserve the original files, reconcile all requirements and register the full new plan. Never import earlier receipts into an upgraded round.
 
 ## Register the candidate
 
-For publication fetch the target from the verified forge repository and confirm its current full SHA. Use a named remote (default `origin`) whose HTTPS or SSH clone URL identifies the issue repository. Confirm the candidate contains that commit. Local-only work can omit `--base-sha`. For merge work join when the builder is ready and wait for `ready: true` **before** final checks.
+For publication fetch the target from the verified forge repository and confirm its current full SHA. Use a named remote (default `origin`) whose HTTPS or SSH clone URL identifies the issue repository. Confirm the candidate contains that commit. Local-only work can omit `--base-sha`. For merge work join when the candidate is ready and wait for `ready: true` **before** final checks.
 
 ```sh
 python3 "$verify" "$ticket" candidate "$sha" --base-sha "$base_sha" \
-  --writer "$builder" "$builder_provider" "$builder_model" gpt \
-  --checker "$checker" "$checker_provider" "$checker_model" claude
+  --changed-by "$thread_a" "$provider_a" "$model_a" gpt \
+  --verify-with "$thread_b" "$provider_b" "$model_b" claude
 ```
 
-Use actual thread, provider, model and family for each participant. Repeat the flags for every contributing writer and reviewer. Put the lead checker first. Reserve a family outside every writer family. If unavailable, report the constraint. Only explicit user authorization permits `--same-family-reason "approved exception and reason"`. No thread or model can check its own changes. A provider alias does not establish independence. Report exceptions at handoff.
+Use the actual thread, provider, model and family. Repeat `--changed-by` for everyone who changed the code, including helpers. Repeat `--verify-with` for the peers taking independent verification on this candidate. Order is irrelevant. Reserve a family outside every contributor’s model family. If unavailable, report the constraint. Only explicit user authorization permits `--same-family-reason "approved exception and reason"`. No thread or model can check its own changes. A provider alias does not establish independence. Report exceptions at handoff.
 
 On contributor changes, stop and re-register before continuing. A rejected reviewer leaves the proof intact. Independently disclosed writers stay in the attempt's registry even on rejection, blocking delivery until the full roster is eligible. Never drop helpers to restore a previous result.
 
 ## Record independent evidence
 
-Both roles use their own commands. Every run creates a fresh detached clone and checks the tree before and after execution. Set up dependencies there, use relative paths and avoid caches that import the writer's tree. Group only IDs genuinely exercised by the same command. Select the right [host resource](scheduling.md#host-resources-and-cleanup) before the role argument. Do not include credentials in commands, reports or logs.
+Verify the implementation twice using independently chosen commands. The runner selects the evidence column from the registered thread and contribution record. Every run creates a fresh detached clone and checks the tree before and after execution. Set up dependencies there, use relative paths and avoid caches that import the writer's tree. Group only IDs genuinely exercised by the same command. Select the right [host resource](scheduling.md#host-resources-and-cleanup) before the thread ID. Do not include credentials in commands, reports or logs.
 
 ```sh
-python3 "$verify" "$ticket" run "$sha" --resource build builder "$builder" C1 -- \
+python3 "$verify" "$ticket" run "$sha" --resource build "$thread_a" C1 -- \
   python3 -m pytest --junitxml='{junit}'
-python3 "$verify" "$ticket" run "$sha" --resource light builder "$builder" C2 -- git show HEAD:src/retry.py
+python3 "$verify" "$ticket" run "$sha" --resource light "$thread_a" C2 -- git show HEAD:src/retry.py
 python3 "$verify" "$ticket" brief "$sha"
-python3 "$verify" "$ticket" run "$sha" checker "$checker" C1 -- \
+python3 "$verify" "$ticket" run "$sha" "$thread_b" C1 -- \
   python3 -m pytest tests --junitxml='{junit}'
-python3 "$verify" "$ticket" run "$sha" --resource light checker "$checker" C2 -- git show HEAD:src/retry.py
+python3 "$verify" "$ticket" run "$sha" --resource light "$thread_b" C2 -- git show HEAD:src/retry.py
 ```
 
 Each `test` command must supply fresh JUnit XML at `{junit}` or `DSTACK_JUNIT`. For Node use `node --test --test-reporter=junit --test-reporter-destination={junit}`. The runner requires exit zero, a positive count and no errors, failures or skips. Explain what each command proved. For inspections cite the committed file and lines. Execution alone cannot decide a requirement.
 
-The last line gives role, IDs, SHA and receipt. The builder writes `SHA RECEIPT summary` in the matching builder cells. A failed or interrupted rerun invalidates the previous receipt. Never edit a receipt or transfer one between roles, commits or attempts.
+The last line gives thread, IDs, SHA and receipt. Enter `SHA RECEIPT summary` in the corresponding implementation cells. Serialize edits with submission. A failed or interrupted rerun invalidates the previous receipt. Never edit a receipt or transfer one between threads, commits or attempts.
 
-### Independent checker submission
+### Submit independent findings
 
-Give the checker the output of `brief`, the assignment and scope only. Use `work.py --status --blind` for claims. Withhold builder reasoning, shared notes, full board, MR and prior verdicts until the initial independent submission. This separation is procedural on a shared account. Use a clean context. Capture the `review_revision` from the brief. The lead checker submits a JSON map covering every local ID. Use `PASS RECEIPT finding` from the checker's own runs, `FAIL finding` or `QUESTION detail`.
+For independent work use only the output of `brief`, the task and its scope. Use `work.py --status --blind` for claims. Withhold implementation reasoning, shared notes, full board, MR and prior verdicts until the initial independent submission. This separation is procedural on a shared account. Use a clean context. Capture the `review_revision` from the brief. Any registered independent peer can submit a JSON map covering every local ID. Use `PASS RECEIPT finding` from the independent runs, `FAIL finding` or `QUESTION detail`.
 
 ```sh
-python3 "$verify" "$ticket" submit "$sha" "$checker" "$review_revision" < "$findings_json"
+python3 "$verify" "$ticket" submit "$sha" "$thread_b" "$review_revision" < "$findings_json"
 python3 "$verify" "$ticket" gate "$sha"
 python3 "$verify" "$ticket" gate "$sha" --publish
 ```
 
-The runner records the submission and fills only the checker column with the verified SHA and receipts. It rejects outdated submissions. Afterward compare evidence, record questions and answers under Talk, and obtain a new brief before submitting any revised verdicts. A local gate needs a submitted pass and matching builder and checker evidence for every row. Use the first gate for local handoff. The second also requires publication scope and a fresh target check immediately before a push.
+The runner records the submission and fills only the independent result column with the verified SHA and receipts. It rejects outdated submissions. Afterward compare evidence, record questions and answers under Talk, and obtain a new brief before submitting any revised verdicts.
+
+On any `FAIL` or `QUESTION`, submission also queues `resolve-<review_revision>` and a dependent `recheck-<review_revision>` on the shared board. Handle [follow-ups](coordination.md#dispatch-a-wake) from the command. Claim the resolution task, resolve each finding or clarify the requirement and record the outcome. Finishing it makes the recheck eligible. If the commit changed, register the resulting candidate, refresh independent context and rerun both sets of checks. If a finding was mistaken, explain the correction before resubmission. Settle the recheck only after handling its result.
+
+If submission was interrupted, check `work.py --status` and the recorded review first. If the latest nonpassing review lacks its follow-up tasks, repeat the identical submission with its original revision and thread. This restores missing tasks without duplicating the review. Never replace an existing claim or assume an errored command undid the finding.
+
+A local gate needs a submitted pass and matching implementation and independent evidence for every row. Use the first gate for local handoff. The second also requires publication scope and a fresh target check immediately before a push.
 
 ## Merge
 
 Recheck target rules, approvals, feedback and current remote head. Replan on policy changes. Require the complete CI list, including host-required jobs, and zero unresolved threads. Never disable branch protection. A moved target, stale head, ambiguous job or incomplete result blocks merge. The live gate checks the pinned branch directly even when T3 omits the distance behind. Keep forge protection against concurrent base changes enabled because the merge API conditions only the head.
 
-In T3 `functions.exec` use [mergeVerified](../scripts/merge.js). The orchestrator runs the read-only preflight. Only the explicitly instructed builder repeats it with `merge: true`. Pass the repository's required `method` if applicable.
+In T3 `functions.exec` use [mergeVerified](../scripts/merge.js). Any peer can run the read-only preflight. Only the peer with the current merge claim and user authorization repeats it with `merge: true`. Pass the repository's required `method` if applicable.
 
 ```js
 const input = { verify, ticket, host: pinnedHost, attempt, repository, number, sha }
 text(await mergeVerified(tools, input))
 ```
 
-Without `functions.exec` read `pull_request_read` with `include: ["checks"]`. Follow `passedAndSkippedRunsCursor` for the replacement full list, confirming target and head on both reads. Feed the unedited structured content directly to `gate "$sha" --number "$number"` on stdin. Keep untrusted data out of shell code. Only the builder appends `--authorize` on the final preflight and uses the returned exact arguments immediately for `pull_request_merge`. No bypass, deferred auto-merge or stack. Repeat the live gate after any wait. If direct transfer is unavailable, relay to a capable parent.
+Without `functions.exec` read `pull_request_read` with `include: ["checks"]`. Follow `passedAndSkippedRunsCursor` for the replacement full list, confirming target and head on both reads. Feed the unedited structured content directly to `gate "$sha" --number "$number"` on stdin. Keep untrusted data out of shell code. Only the peer holding the authorized merge claim appends `--authorize` on the final preflight and uses the returned exact arguments immediately for `pull_request_merge`. No bypass, deferred auto-merge or stack. Repeat the live gate after any wait. If direct transfer is unavailable, hand the task to an eligible peer.
 
 ## After merge and issue closure
 
@@ -97,4 +103,4 @@ python3 "$verify" "$ticket" confirm "$sha" "$merged" acceptance A1 PASS "$accept
 python3 "$verify" "$ticket" gate "$sha" --close
 ```
 
-Dispatch [queue wakes](coordination.md#dispatch-a-wake) from `merged` immediately. Confirm only planned IDs with independent evidence on the merged revision. Use `FAIL` or `QUESTION` and the reason for outstanding work. A nonpassing post-merge result clears later acceptance. These commands record human or agent assessments. They do not run hosted CI, deploy, query production or close issues. Only the last gate permits an authorized closure instruction. Verify the issue on the forge before reporting closure.
+Dispatch [queue wakes](coordination.md#dispatch-a-wake) from `merged` immediately. Confirm only planned IDs with independent evidence on the merged revision. Use `FAIL` or `QUESTION` and the reason for outstanding work. A nonpassing post-merge result clears later acceptance. These commands record human or agent assessments. They do not run hosted CI, deploy, query production or close issues. Require the last gate and user authorization before closing. Verify the issue on the forge before reporting closure.

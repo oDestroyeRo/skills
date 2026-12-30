@@ -23,12 +23,12 @@ test("T3 merge requires live evidence from the detached runner and the full MR c
   const repository = "team/sub/demo";
   const ticket = "https://gitlab.example/" + repository + "/-/issues/3";
   const host = env.DSTACK_TICKET_HOST = run("python3", work, "--host-id");
-  const claim = JSON.parse(run("python3", work, ticket, "--claim", "root", "--limit", "2"));
+  const claim = JSON.parse(run("python3", work, ticket, "--start", "--limit", "2"));
   const attempt = env.DSTACK_ATTEMPT = claim.run.attempt;
   const table = join(claim.directory, "CHECKS.md");
-  const write = (builder, checker) => writeFile(table,
-    "| ID | Kind | What must be true | Builder evidence | Checker result |\n" +
-    "| --- | --- | --- | --- | --- |\n| A | test | committed code passes | " + builder + " | " + checker + " |\n");
+  const write = (implementation, independent) => writeFile(table,
+    "| ID | Kind | What must be true | Implementation evidence | Independent result |\n" +
+    "| --- | --- | --- | --- | --- |\n| A | test | committed code passes | " + implementation + " | " + independent + " |\n");
   await write("", "");
   run("git", "init", "-q", "-b", "main");
   env.GIT_SSH_VARIANT = "ssh";
@@ -41,12 +41,12 @@ test("T3 merge requires live evidence from the detached runner and the full MR c
   const check = (...args) => run("python3", verify, ticket, ...args);
   run("python3", schedule, ticket, "join", "--base", "main");
   check("plan", "--base", "main", "--delivery", "merge", "--policy", "branch rules", "--required", "unit");
-  check("candidate", sha, "--base-sha", sha, "--writer", "a", "provider1", "gpt-6", "gpt",
-    "--checker", "b", "provider2", "gemini-4", "gemini");
-  const receipt = (role, thread) => check("run", sha, role, thread, "A", "--", process.execPath, "--test",
+  check("candidate", sha, "--base-sha", sha, "--changed-by", "a", "provider1", "gpt-6", "gpt",
+    "--verify-with", "b", "provider2", "gemini-4", "gemini");
+  const receipt = thread => check("run", sha, thread, "A", "--", process.execPath, "--test",
     "--test-reporter=junit", "--test-reporter-destination={junit}", "test.mjs").split(" ").at(-1);
-  await write(sha + " " + receipt("builder", "a") + " node", "");
-  const id = receipt("checker", "b");
+  await write(sha + " " + receipt("a") + " node", "");
+  const id = receipt("b");
   const revision = JSON.parse(check("brief", sha)).review_revision;
   execFileSync("python3", [verify, ticket, "submit", sha, "b", revision],
     { cwd, env, input: JSON.stringify({ A: "PASS " + id + " node" }) });
@@ -85,7 +85,7 @@ test("T3 merge requires live evidence from the detached runner and the full MR c
   await deliver();
   assert.deepEqual({ ...merges[0] }, { repository, number: 4, expectedHeadSha: sha, method: "squash" });
   run("python3", schedule, ticket, "leave", "--base", "main");
-  run("python3", work, ticket, "--release", "root");
+  run("python3", work, ticket, "--release");
   await assert.rejects(deliver, /stale ticket attempt/);
   assert.equal(merges.length, 1);
 });

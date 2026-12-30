@@ -18,7 +18,7 @@ class ScheduleTest(TicketFixture):
         self.claim(self.other)
 
     def claim(self, issue):
-        run = json.loads(self.update("--claim", "owner2", "--limit", "3", ticket=issue))["run"]
+        run = json.loads(self.update("--start", "--limit", "3", ticket=issue))["run"]
         self.envs[issue] = dict(self.env, DSTACK_ATTEMPT=run["attempt"])
 
     def start_schedule(self, issue, action, *args, base="main"):
@@ -46,7 +46,7 @@ class ScheduleTest(TicketFixture):
         self.claim(different)
         self.assertTrue(self.schedule(different, "join")[0]["ready"])
         self.assertTrue(self.schedule(second, "join", base="stable")[0]["ready"])
-        self.update("--release", "main", success=False)
+        self.update("--release", success=False)
         _, events = self.schedule(first, "advance", "--head", "b" * 40)
         self.assertEqual(events[0]["attempt"], self.envs[second]["DSTACK_ATTEMPT"])
         self.assertEqual(self.schedule(first, "advance", "--head", "b" * 40)[1], [])
@@ -62,13 +62,13 @@ class ScheduleTest(TicketFixture):
         self.schedule(self.other, "join")
         self.schedule(ISSUE, "claim", "--key", "test")
         state, events = self.schedule(ISSUE, "yield")
-        self.assertEqual(state["failures"]["test"][0]["owner"], "main")
+        self.assertEqual(state["failures"]["test"][0]["attempt"], self.env["DSTACK_ATTEMPT"])
         self.assertEqual(events[0]["attempt"], self.envs[self.other]["DSTACK_ATTEMPT"])
         self.assertTrue(self.schedule(self.other, "status")[0]["ready"])
         self.assertEqual(self.schedule(ISSUE, "join")[0]["position"], 2)
         self.schedule(ISSUE, "resolve", "--key", "test")
         self.schedule(ISSUE, "leave")
-        self.update("--release", "main")
+        self.update("--release")
 
     def test_shared_failure_has_one_owner_and_releases_waiters(self):
         key = ("--key", "report/dependency-1")
@@ -77,7 +77,8 @@ class ScheduleTest(TicketFixture):
         self.schedule(ISSUE, "claim", *key)
         state, _ = self.schedule(self.other, "claim", *key)
         group = state["failures"][key[1]]
-        self.assertEqual([s["owner"] for s in group], ["main", "owner2"])
+        self.assertEqual(group, [dict(issue=f"github.com/team/demo#{i}", attempt=env["DSTACK_ATTEMPT"])
+                                 for i, env in enumerate(self.envs.values(), 1)])
         self.assertIsNone(state["position"])
         self.schedule(self.other, "join", success=False)
         self.schedule(self.other, "resolve", *key, success=False)
@@ -89,14 +90,14 @@ class ScheduleTest(TicketFixture):
         self.schedule(self.other, "claim", *key)
         self.schedule(ISSUE, "leave")
         self.assertEqual(self.schedule(self.other, "status")[0]["failures"][key[1]], group[1:])
-        self.update("--release", "main")
+        self.update("--release")
 
     def test_brief_is_checked_and_redacts_notes(self):
-        self.update("review", "0", "checker", "working", "Do not disclose this note")
-        self.update("--post", "secret", "planner", "finding", "Do not disclose this finding")
-        self.update("--brief", "checker", "review", "checker", "0", success=False)
-        self.update("--brief", "checker", "review", "wrong", "1", success=False)
-        brief = self.update("--brief", "checker", "review", "checker", "1")
+        self.update("review", "0", "peer-1", "working", "Do not disclose this note")
+        self.update("--post", "secret", "peer-2", "finding", "Do not disclose this finding")
+        self.update("--brief", "review", "peer-1", "0", success=False)
+        self.update("--brief", "review", "wrong", "1", success=False)
+        brief = self.update("--brief", "review", "peer-1", "1")
         self.assertIn("verify.py brief", brief)
         self.assertIn(self.env["DSTACK_ATTEMPT"], brief)
         self.assertNotIn("Do not disclose", brief + self.update("--status", "--blind"))
@@ -178,4 +179,4 @@ else:
             self.assertEqual((self.directory / "cleaned").read_text(), started.read_text())
             for name in ("started", "cleaned", "stopped", "cleaning"):
                 (self.directory / name).unlink()
-        self.job(ISSUE, "--cleanup", "/bin/false", "--", "true", success=False)
+        self.job(ISSUE, "--cleanup", "false", "--", "true", success=False)

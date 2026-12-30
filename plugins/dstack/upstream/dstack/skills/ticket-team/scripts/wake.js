@@ -1,22 +1,29 @@
-// Run in a T3 functions.exec cell. Contacts come from verified ticket delegates.
+// Run in a T3 functions.exec cell. Contacts come from verified peers.
 async function updateAndWake(tools, cmd, contacts, attempt) {
   const result = await tools.exec_command({ cmd });
   const deliveries = [];
   if (result.exit_code !== 0) return { result, deliveries };
   for (const line of result.output.split("\n")) {
-    if (!line.startsWith("WAKE ")) continue;
+    const open = line.startsWith("READY ");
+    if (!open && !line.startsWith("WAKE ")) continue;
     const record = { delivery: "relay" };
     deliveries.push(record);
     try {
-      const event = JSON.parse(line.slice(5));
-      const target = event?.task === "repository" && event?.sourceAttempt !== undefined;
+      const event = JSON.parse(line.slice(open ? 6 : 5));
+      const target = !open && event?.task === "repository" && event?.sourceAttempt !== undefined;
       const source = target ? event.sourceAttempt : event?.attempt;
-      if (!attempt || source !== attempt || !event.attempt || !Number.isSafeInteger(event.revision) ||
-          event.revision < 1 || ![event.owner, event.task, event.clientRequestId].every(
-            value => typeof value === "string" && value.trim())) {
-        throw new Error("Invalid or stale wake. Recover from --status.");
+      const valid = value => typeof value === "string" && value.trim().length > 0;
+      if (!attempt || source !== attempt || !Number.isSafeInteger(event?.revision) || event.revision < 1 ||
+          ![event.attempt, event.task, event.clientRequestId].every(valid) ||
+          (open ? event.owner !== undefined || event.sourceAttempt !== undefined : !valid(event.owner))) {
+        throw new Error("Invalid or stale follow-up. Recover from --status.");
       }
       record.event = event;
+      // The peer making the update can claim or recruit. Never route open work to a guessed contact.
+      if (open) {
+        record.delivery = "claim";
+        continue;
+      }
       const contact = contacts.get(event.owner);
       if (!contact?.threadId || !contact.brief) continue;
       if (target ? contact.attempt !== event.attempt : contact.attempt && contact.attempt !== attempt) continue;
@@ -45,7 +52,7 @@ async function updateAndWake(tools, cmd, contacts, attempt) {
         record.taskId = sent.structuredContent.taskId;
       }
     } catch (error) {
-      record.error = error instanceof SyntaxError ? "Malformed wake. Recover from --status." : String(error);
+      record.error = error instanceof SyntaxError ? "Malformed follow-up. Recover from --status." : String(error);
     }
   }
   return { result, deliveries };

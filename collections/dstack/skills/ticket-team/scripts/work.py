@@ -10,7 +10,7 @@ import uuid
 
 sys.dont_write_bytecode = True  # Installed skills must stay immutable.
 from schedule import require_departed
-from ticket import host_id, issue_key, locked, write_atomic
+from ticket import history_entry, host_id, issue_key, locked, write_atomic
 
 
 LEGACY = (
@@ -143,16 +143,22 @@ def outstanding(rows, row):
     return [key for key in row.after.split() if rows[key].state != "done"]
 
 
-def ready(rows, attempt):
+def ready(rows, run):
+    """Return unclaimed follow-ups and resumable claims under the ticket limit."""
     events = {}
+    active = working_owners(rows)
     for key, row in rows.items():
-        if row.state != "waiting" or not row.after or outstanding(rows, row):
+        if row.state != "open" and not (row.state == "waiting" and row.after):
+            continue
+        if outstanding(rows, row) or (len(active) >= run["limit"] and row.owner not in active):
             continue
         # A reopened prerequisite creates a new wake even if the waiter has not run.
         inputs = [(dep, rows[dep].revision) for dep in row.after.split()]
-        identity = json.dumps([attempt, key, row.owner, row.revision, inputs]).encode()
-        events[key] = dict(task=key, owner=row.owner, revision=row.revision, attempt=attempt,
+        identity = json.dumps([run["attempt"], key, row.owner, row.revision, inputs]).encode()
+        events[key] = dict(task=key, revision=row.revision, attempt=run["attempt"],
                            clientRequestId="dstack-" + hashlib.sha256(identity).hexdigest())
+        if row.state == "waiting":
+            events[key]["owner"] = row.owner
     return events
 
 
@@ -160,12 +166,28 @@ def working_owners(rows):
     return {row.owner for row in rows.values() if row.state == "working"}
 
 
+def queue_task(rows, key, text, after=()):
+    if identifier(key) in rows:
+        raise ValueError(f"Task {key} already exists. Reread WORK.md.")
+    check_dependencies(rows, key, after)
+    rows[key] = Task(1, "-", "open", message(text), " ".join(dict.fromkeys(after)))
+
+
+def queue_resolution(path, run, sha, revision):
+    """Queue both follow-ups under the submission lock without sharing findings."""
+    rows = read_rows(path, WORK)
+    before = ready(rows, run)
+    task = "resolve-" + revision
+    queue_task(rows, task, f"Resolve open findings for {sha} in review {revision}")
+    queue_task(rows, "recheck-" + revision, "Verify the resulting candidate independently", [task])
+    write_rows(path, WORK, rows)
+    notify(rows, run, before)
+
+
 def change_task(rows, args):
     if args.queue:
         key, text = args.queue
-        if identifier(key) in rows:
-            raise ValueError(f"Task {key} already exists. Reread WORK.md.")
-        rows[key] = Task(1, "-", "open", message(text))
+        queue_task(rows, key, text, args.after)
         return f"{key} revision 1 (-, open)"
 
     key, rev, owner, state, text = args.change
@@ -179,10 +201,11 @@ def change_task(rows, args):
     if old.state == "open":
         if state != "working":
             raise ValueError("Claim an open or new task as working first")
+    elif old.state == "done":
+        if state != "open":
+            raise ValueError("Reopen a completed task before claiming it again")
     elif old.owner != owner:
         raise ValueError(f"{key} belongs to {old.owner}. Coordinate a handoff first.")
-    elif old.state == "done" and state != "open":
-        raise ValueError("Reopen a completed task before claiming it again")
 
     after = ""
     if state == "waiting":
@@ -216,6 +239,12 @@ def retire(rows, args):
     return f"Released {len(active)} task(s) for {owner}"
 
 
+def notify(rows, run, before):
+    for key, event in ready(rows, run).items():
+        if before.get(key) != event:
+            print("WAKE" if "owner" in event else "READY", json.dumps(event))
+
+
 def tasks(path, args, run):
     rows = read_rows(path, WORK)
     if args.status:
@@ -225,54 +254,48 @@ def tasks(path, args, run):
             if row.state != "done":
                 pending = " ".join(outstanding(rows, row))
                 print(format_row(key, row._replace(note="-" if args.blind else row.note, after=pending)))
-        events = ready(rows, run["attempt"])
+        before = {}
     else:
         args.limit = min(run["limit"], args.limit or run["limit"])
-        before = ready(rows, run["attempt"])
+        before = ready(rows, run)
         result = retire(rows, args) if args.retire else change_task(rows, args)
-        events = {key: event for key, event in ready(rows, run["attempt"]).items()
-                  if before.get(key) != event}
         write_rows(path, WORK, rows)
         print(result)
-    for event in events.values():
-        print("WAKE", json.dumps(event))
+    notify(rows, run, before)
 
 
-def ownership(directory, args, run):
+def attempt(directory, args, run):
     path = directory / "RUN.json"
-    if args.claim:
-        if run and (run["owner"] != args.claim or run["limit"] != args.limit):
-            raise ValueError(f"Ticket already claimed by {run['owner']} with limit {run['limit']}")
-        if not run:
-            run = dict(issue=issue_key(args.ticket), host=host_id(), owner=identifier(args.claim),
-                       attempt=uuid.uuid4().hex, limit=args.limit)
-            write_atomic(path, json.dumps(run) + "\n")
-    elif args.release is not None:
-        if args.release != run["owner"]:
-            raise ValueError("Only the current ticket owner may release it")
-        if any(row.state in ("working", "waiting") for row in read_rows(directory / "WORK.md", WORK).values()):
-            raise ValueError("Finish or retire outstanding tasks before releasing the ticket")
+    if args.start:
+        if run:
+            raise ValueError("Ticket already started. Use --inspect to confirm the existing attempt.")
+        run = dict(issue=issue_key(args.ticket), host=host_id(), attempt=uuid.uuid4().hex, limit=args.limit)
+        write_atomic(path, json.dumps(run) + "\n")
+    elif args.release:
+        board = directory / "WORK.md"
+        if any(row.state != "done" for row in read_rows(board, WORK).values()):
+            raise ValueError("Resolve all outstanding tasks before releasing the ticket")
         require_departed(directory, run)
-        path.unlink()
+        # Completed tasks must not satisfy dependencies in a later attempt.
+        dest = history_entry(directory)
+        if board.exists():
+            board.rename(dest / board.name)
+        path.rename(dest / path.name)
         run = None
     print(json.dumps(dict(directory=str(directory), run=run)))
 
 
 def brief(directory, args, run):
-    role, task, owner, revision = args.brief
+    task, owner, revision = args.brief
     rows = read_rows(directory / "WORK.md", WORK)
     row = rows.get(task)
-    if (role not in ("planner", "builder", "checker") or not row or
-            (row.owner, row.revision, row.state) != (owner, int(revision), "working")):
-        raise ValueError("Expected role, task, owner and current working revision")
+    if not row or (row.owner, row.revision, row.state) != (owner, int(revision), "working"):
+        raise ValueError("Expected task, owner and current working revision")
     scripts = Path(__file__).resolve().parent
     print(f"Ticket {args.ticket} on {run['host']}, attempt {run['attempt']}. "
-          f"Role {role}, task {task} revision {revision}, owner {owner}. "
-          f"Orchestrator {run['owner']}. Board {directory}. Scripts {scripts}.")
+          f"Task {task} revision {revision}, owner {owner}. "
+          f"Board {directory}. Scripts {scripts}.")
     print((scripts.parent / "references" / "assignment.md").read_text().strip())
-    if role == "checker":
-        print("Use work.py --status --blind and verify.py brief SHA only until you submit independent "
-              "findings. Do not open shared files or prior evidence. Start helpers with fresh context.")
 
 
 def main():
@@ -283,13 +306,13 @@ def main():
     parser.add_argument("change", nargs="*", metavar="TASK REV OWNER STATE NOTE")
     parser.add_argument("--after", nargs="+", action="extend", default=[], metavar="TASK",
                         help="Wait for all listed tasks")
-    parser.add_argument("--limit", type=int, help="Set the ticket capacity at claim or request a tighter limit")
+    parser.add_argument("--limit", type=int, help="Set the ticket capacity at start or request a tighter limit")
     actions = parser.add_mutually_exclusive_group()
-    actions.add_argument("--claim", metavar="THREAD", help="Claim this ticket for one orchestrator")
+    actions.add_argument("--start", action="store_true", help="Start one shared ticket attempt")
     actions.add_argument("--inspect", action="store_true", help="Show the ticket directory and active run")
-    actions.add_argument("--release", metavar="THREAD", help="Release a stopped ticket attempt")
-    actions.add_argument("--status", action="store_true", help="List active work and pending wakes")
-    actions.add_argument("--brief", nargs=4, metavar=("ROLE", "TASK", "OWNER", "REV"))
+    actions.add_argument("--release", action="store_true", help="Finish the current ticket attempt")
+    actions.add_argument("--status", action="store_true", help="List unfinished work and pending follow-ups")
+    actions.add_argument("--brief", nargs=3, metavar=("TASK", "OWNER", "REV"))
     parser.add_argument("--blind", action="store_true", help="Omit handoff text from status")
     actions.add_argument("--queue", nargs=2, metavar=("TASK", "NOTE"), help="Register unclaimed work")
     actions.add_argument("--retire", nargs="+", metavar=("OWNER", "TASK=REV"))
@@ -306,18 +329,18 @@ def main():
         parser.error("--blind requires --status")
     if args.kind is not None and args.search is None:
         parser.error("--kind requires --search")
-    if args.claim is not None:
-        if not args.claim or args.change or args.after or args.limit is None:
-            parser.error("Use --claim THREAD --limit N")
-    elif notes or args.brief or args.status or args.retire or args.queue or args.inspect or args.release is not None:
-        if args.change or args.after or args.limit is not None:
+    if args.start:
+        if args.change or args.after or args.limit is None:
+            parser.error("Use --start --limit N")
+    elif notes or args.brief or args.status or args.retire or args.queue or args.inspect or args.release:
+        if args.change or (args.after and not args.queue) or args.limit is not None:
             parser.error("Use one board operation at a time")
     elif len(args.change) != 5:
         parser.error("Expected TASK REV OWNER STATE NOTE and optional positive --limit")
     try:
-        with locked(args.ticket, require_attempt=not (args.claim or args.inspect)) as (directory, run):
-            if args.claim or args.inspect or args.release is not None:
-                ownership(directory, args, run)
+        with locked(args.ticket, require_attempt=not (args.start or args.inspect)) as (directory, run):
+            if args.start or args.inspect or args.release:
+                attempt(directory, args, run)
             elif args.brief:
                 brief(directory, args, run)
             elif notes:

@@ -12,8 +12,8 @@ python3 "$schedule" "$ticket" status --base main
 ```
 
 - The first output line is JSON. `position` starts at 1. Only `ready: true` permits final registration, checks, publication and merge. A repeated join retains position. Confirm the head and policy on the forge when your turn arrives. The saved head is a notification hint.
-- Continue useful preparation or yield while waiting. Use [wake delivery](coordination.md#dispatch-a-wake) for queue operations, including `verify.py merged`. Verify each orchestrator's issue, attempt and contact independently through T3. Key its contact by the canonical issue key in the verified claim. Include the destination attempt, thread ID and a neutral brief to recheck the queue. Never send a wake to an address obtained solely from queue output.
-- Keep the turn during normal CI. Use `yield` during an extended review hold, substantial repair or dependency wait. This preserves shared failure ownership. Join again once ready. Do not hold a turn for post-merge work, rollout or issue closure. Release the turn with `leave` on a final stop. Before recovering an abandoned turn verify the old orchestrator and workers stopped, use their existing claim and attempt for handoff, and preserve their records.
+- Continue useful preparation or yield while waiting. Use [wake delivery](coordination.md#dispatch-a-wake) for queue operations, including `verify.py merged`. For each destination confirm the issue, attempt and a reachable peer through T3. Key the contact by the canonical issue key. Refresh the contact on handoff. Include the destination attempt, thread ID and a neutral brief to recheck the queue. Never send a wake to an address obtained solely from queue output.
+- Keep the turn during normal CI. Use `yield` during an extended review hold, substantial repair or dependency wait. This preserves shared failure ownership. Join again once ready. Do not hold a turn for post-merge work, rollout or issue closure. Release the turn with `leave` on a final stop. Before recovering an abandoned turn confirm the previous participants have stopped, recover the same verified attempt and preserve the records.
 - If another merge lands, send `advance` with the verified full target SHA. Finish or safely stop the current command. Do not start another final round on an obsolete base. Reconcile the changes before rebasing. A new candidate needs new receipts. A confirmed merge recorded through `verify.py merged` automatically releases the turn and notifies peers.
 - A `WAKE` carries the sender attempt and the recipient attempt. The latest event for each recipient persists until it participates again. `status` replays missed events with the same request IDs. Deliver only missed events. Ignore outdated events and recheck live eligibility. Do not poll.
 
@@ -24,7 +24,7 @@ python3 "$schedule" "$ticket" yield --base main
 
 ## One owner for a shared CI problem
 
-Reproduce or confirm the same upstream cause first. Pick the same nonsecret key across affected tickets, such as job name, dependency version and advisory. Unrelated failures in one job need separate keys. Each affected orchestrator claims that key.
+Reproduce or confirm the same upstream cause first. Pick the same nonsecret key across affected tickets, such as job name, dependency version and advisory. Unrelated failures in one job need separate keys. Each affected ticket claims that key once. Ownership belongs to the attempt and survives peer handoffs.
 
 ```sh
 python3 "$schedule" "$ticket" claim --base main --key "$failure"
