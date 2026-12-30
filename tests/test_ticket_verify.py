@@ -8,6 +8,7 @@ from test_ticket_work import ISSUE, SCRIPT, TicketFixture
 
 
 VERIFY = SCRIPT.with_name("verify.py")
+SCHEDULE = SCRIPT.with_name("schedule.py")
 WRITER = ("--writer", "build", "codex", "gpt-6", "gpt")
 CHECKER = ("--checker", "review", "claude-code", "claude-opus-5", "claude")
 HEADER = ("| ID | Kind | What must be true | Builder evidence | Checker result |\n"
@@ -20,7 +21,8 @@ class VerificationTest(TicketFixture):
         super().setUp()
         self.repo = Path(self.env["HOME"]) / "fixture"
         self.repo.mkdir()
-        self.env.update(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull)
+        self.env.update(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull,
+                        GIT_SSH_VARIANT="ssh", GIT_SSH_COMMAND="sh -c 'exec git-upload-pack .'")
         self.git("init", "-q")
         self.git("config", "user.email", "fixture@example.invalid")
         self.git("config", "user.name", "Test")
@@ -65,8 +67,36 @@ class VerificationTest(TicketFixture):
 
     def record(self):
         builder = self.execute("builder")
-        checker = self.execute("checker")
-        self.write_checks(f"{self.sha} {builder} ran fixture", f"PASS {self.sha} {checker} read value")
+        self.write_checks(f"{self.sha} {builder} ran fixture")
+        receipt = self.execute("checker")
+        self.submit({"C1": f"PASS {receipt} read value", "C2": f"PASS {receipt} build"})
+
+    def submit(self, findings, thread="review", success=True, revision=None):
+        revision = revision or json.loads(self.verify("brief", self.sha))["review_revision"]
+        return self.verify("submit", self.sha, thread, revision, pr=findings, success=success)
+
+    def queue(self, action):
+        output = subprocess.check_output([sys.executable, str(SCHEDULE), ISSUE, action, "--base", "main"],
+                                         cwd=self.repo, env=self.env, text=True)
+        return json.loads(output.splitlines()[0])
+
+    def prepare_merge(self, *options):
+        self.git("branch", "-M", "main")
+        self.git("remote", "add", "origin", "git@github.com:team/demo.git")
+        self.base = self.sha
+        self.git("checkout", "-qb", "feature")
+        self.git("commit", "-qm", "implementation", "--allow-empty")
+        self.sha = self.git("rev-parse", "HEAD")
+        self.verify(*self.plan, "--delivery", "merge", *options)
+        self.assertTrue(self.queue("join")["ready"])
+        self.verify("candidate", self.sha, "--base-sha", self.base, *WRITER, *CHECKER)
+        self.record()
+
+    def request(self):
+        return dict(repository="team/demo", url="https://github.com/team/demo/pull/2", number=2,
+                    headSha=self.sha, baseBranch="main", isDraft=False, state="open", mergeability="mergeable",
+                    unresolvedThreads=0, checks=dict(passed=2, pending=0, failed=[]),
+                    checkRuns=[dict(name="unit", status="success"), dict(name="build", status="success")])
 
     def test_only_committed_inputs_and_real_runs_can_pass(self):
         self.write_checks(f"{self.sha} fake done", f"PASS {self.sha} fake read value")
@@ -144,11 +174,8 @@ class VerificationTest(TicketFixture):
         self.assertIn("Missing repository CI policy", error)
 
     def test_live_ci_requires_current_complete_unique_checks_and_resolved_review(self):
-        self.record()
-        pr = dict(repository="team/demo", url="https://github.com/team/demo/pull/2", number=2,
-                  headSha=self.sha, baseBranch="main", isDraft=False, state="open", mergeability="mergeable",
-                  unresolvedThreads=0, checks=dict(passed=2, pending=0, failed=[]),
-                  checkRuns=[dict(name="unit", status="success"), dict(name="build", status="success")])
+        self.prepare_merge()
+        pr = self.request()
         args = ("gate", self.sha, "--number", "2")
         self.assertEqual(json.loads(self.verify(*args, pr=pr)),
                          dict(repository="team/demo", number=2, expectedHeadSha=self.sha))
@@ -166,3 +193,186 @@ class VerificationTest(TicketFixture):
                     dict(placeholder=True)]:
             runs = [pr["checkRuns"][0], {**pr["checkRuns"][1], **bad}]
             self.verify(*args, pr={**pr, "checkRuns": runs}, success=False)
+
+    def test_identical_replays_and_rejected_checker_preserve_every_receipt(self):
+        self.record()
+        path = self.directory / "PROOF.json"
+        original = path.read_bytes()
+        self.verify("plan", "--base", "main", "--policy", "protected branch",
+                    "--required", "build", "--required", "unit")
+        self.verify("candidate", self.sha, *WRITER, *CHECKER)
+        self.verify("candidate", self.sha, *WRITER, "--checker", *WRITER[1:], success=False)
+        self.assertEqual(original, path.read_bytes())
+        self.assertFalse((self.directory / "history").exists())
+        self.verify("gate", self.sha)
+        self.verify("candidate", self.sha, *WRITER, "--checker", "new", "other", "gemini-4", "gemini")
+        self.verify("gate", self.sha, success=False)
+        self.assertEqual(json.loads(path.read_bytes())["results"], {})
+        snapshot, = (self.directory / "history").glob("*/PROOF.json")
+        self.assertEqual(snapshot.read_bytes(), original)
+        self.assertEqual(snapshot.with_name("CHECKS.md").read_bytes(), self.table.read_bytes())
+
+    def test_new_sha_plan_or_attempt_archives_evidence_and_requires_fresh_runs(self):
+        self.record()
+        self.git("commit", "-qm", "rebase", "--allow-empty")
+        sha = self.git("rev-parse", "HEAD")
+        self.verify("candidate", sha, *WRITER, *CHECKER)
+        self.verify("gate", sha, success=False)
+        self.sha = sha
+        self.record()
+        self.verify(*self.plan, "--required", "security")
+        self.verify("gate", sha, success=False)
+        self.verify("candidate", sha, *WRITER, *CHECKER)
+        self.record()
+        self.update("--release", "main")
+        self.env["DSTACK_ATTEMPT"] = json.loads(self.update("--claim", "next", "--limit", "3"))["run"]["attempt"]
+        self.verify(*self.plan)
+        self.verify("candidate", sha, *WRITER, *CHECKER)
+        self.verify("gate", sha, success=False)
+        self.assertEqual(len(list((self.directory / "history").glob("*/PROOF.json"))), 3)
+
+    def test_blind_inputs_submission_and_new_verdict(self):
+        receipt = self.execute("builder")
+        self.write_checks(f"{self.sha} {receipt} builder-secret", "FAIL previous-decision")
+        with self.table.open("a") as stream:
+            stream.write("Private discussion\n")
+        clean = self.verify("brief", self.sha)
+        self.assertIn("reads the commit", clean)
+        for value in (receipt, "builder-secret", "previous-decision", "Private discussion"):
+            self.assertNotIn(value, clean)
+        self.submit({"C1": "PASS stale secret", "C2": "PASS stale build"}, success=False)
+        receipt = self.execute("checker")
+        findings = {"C1": f"PASS {receipt} independent | observation", "C2": f"PASS {receipt} compiled"}
+        self.submit(findings, thread="build", success=False)
+        self.submit({"C1": "FAIL missing"}, success=False)
+        self.submit({**findings, "C2": "QUESTION clarify"})
+        self.verify("gate", self.sha, success=False)
+        self.submit(findings, revision=json.loads(clean)["review_revision"], success=False)
+        self.submit(findings)
+        self.verify("gate", self.sha)
+        self.assertIn("independent &#124; observation", self.table.read_text())
+        self.assertIn("Private discussion", self.table.read_text())
+        self.assertEqual(len(json.loads((self.directory / "PROOF.json").read_text())["submissions"]), 2)
+        self.table.write_text(self.table.read_text().replace("PASS ", "PASS edited "))
+        self.verify("gate", self.sha, success=False)
+
+    def test_delayed_pass_cannot_bind_to_a_new_execution(self):
+        old = self.execute("checker")
+        self.execute("checker")
+        self.submit({key: f"PASS {old} stale" for key in ("C1", "C2")}, success=False)
+
+    def test_incorrect_target_repository_and_old_base_are_rejected(self):
+        self.prepare_merge()
+        pr = self.request()
+        self.git("remote", "set-url", "origin", "git@github.com:fork/demo.git")
+        self.verify("gate", self.sha, "--number", "2", "--authorize", pr=pr, success=False)
+        self.git("remote", "set-url", "origin", "ssh://git@github.com/team/demo.git")
+        self.verify("gate", self.sha, "--number", "2", "--authorize", pr=pr)
+        self.git("branch", "-f", "main", self.sha)
+        self.verify("merged", self.sha, "--commit", self.base, "--number", "2",
+                    pr={**pr, "state": "merged"}, success=False)
+
+    def test_disclosed_writer_blocks_old_proof_even_after_invalid_checker(self):
+        self.record()
+        old = (self.directory / "PROOF.json").read_bytes()
+        self.verify("candidate", self.sha, *WRITER, "--writer", "two", "proxy", "claude-sonnet", "x",
+                    *CHECKER, success=False)
+        self.assertEqual((self.directory / "PROOF.json").read_bytes(), old)
+        self.verify("gate", self.sha, success=False)
+        self.verify("candidate", self.sha, *WRITER, *CHECKER, success=False)
+
+    def test_merge_turn_required_and_behind_or_moved_or_unreadable_base_refused(self):
+        self.verify(*self.plan, "--delivery", "merge")
+        self.verify("candidate", self.sha, "--base-sha", self.sha, *WRITER, *CHECKER, success=False)
+        self.prepare_merge()
+        self.verify("gate", self.sha, "--publish")
+        live = ("gate", self.sha, "--number", "2")
+        pr = self.request()
+        for change in (dict(behindBy=2), dict(behindBy="0"), dict(baseSha=self.sha)):
+            self.verify(*live, pr={**pr, **change}, success=False)
+        self.verify(*live, pr={**pr, "behindBy": None})
+        self.git("branch", "-f", "main", self.sha)
+        self.verify(*live, pr={**pr, "behindBy": 0}, success=False)
+        self.verify("gate", self.sha, "--publish", success=False)
+        self.git("branch", "-D", "main")
+        self.verify(*live, pr=pr, success=False)
+        self.queue("leave")
+        self.verify("gate", self.sha, success=False)
+
+    def test_narrow_scope_stops_delivery(self):
+        self.record()
+        self.verify("gate", self.sha)
+        self.verify("gate", self.sha, "--publish", success=False)
+        self.verify("gate", self.sha, "--number", "2", pr=self.request(), success=False)
+        self.verify(*self.plan, "--delivery", "review", "--close", success=False)
+        self.verify(*self.plan, "--delivery", "review")
+        self.verify("candidate", self.sha, *WRITER, *CHECKER, success=False)
+        self.git("branch", "-M", "main")
+        self.git("remote", "add", "origin", "git@github.com:team/demo.git")
+        self.verify("candidate", self.sha, "--base-sha", self.sha, *WRITER, *CHECKER)
+        self.record()
+        self.verify("gate", self.sha, "--publish")
+        self.verify("gate", self.sha, "--number", "2", pr=self.request(), success=False)
+
+    def test_separate_merge_post_merge_acceptance_and_closure(self):
+        self.prepare_merge("--after-merge", "M1=main pipeline", "--accept", "A1=live acceptance", "--close")
+        pr = self.request()
+        merged = {**pr, "state": "merged"}
+        action = ("merged", self.sha, "--commit", self.sha, "--number", "2")
+        self.verify(*action, pr=merged, success=False)
+        self.verify("gate", self.sha, "--number", "2", "--authorize", pr=pr)
+        self.verify("gate", self.sha, "--post", success=False)
+        self.verify("gate", self.sha, "--close", success=False)
+        self.verify(*action, pr=merged, success=False)
+        self.git("branch", "-f", "main", self.sha)
+        for bad in (pr, {**merged, "headSha": "old"}, {**merged, "mergeCommitSha": "bad"}):
+            self.verify(*action, pr=bad, success=False)
+        self.verify(*action, pr=merged)
+        self.assertEqual(self.queue("status")["queue"], [])
+        self.verify("gate", self.sha, "--post", success=False)
+        confirm = ("confirm", self.sha, self.sha)
+        self.verify(*confirm, "acceptance", "A1", "PASS", "premature", success=False)
+        self.verify(*confirm, "post", "M1", "PASS", "main pipeline 1")
+        self.verify("gate", self.sha, "--post")
+        self.verify(*confirm, "acceptance", "A1", "QUESTION", "pending release")
+        self.verify("gate", self.sha, "--close", success=False)
+        self.verify(*confirm, "acceptance", "A1", "PASS", "release 2")
+        self.verify("gate", self.sha, "--close")
+        self.verify(*confirm, "post", "M1", "FAIL", "new result")
+        self.verify(*confirm, "post", "M1", "PASS", "recheck")
+        self.verify("gate", self.sha, "--close", success=False)
+
+    def test_merged_tree_must_match_and_closure_requires_scope(self):
+        self.prepare_merge()
+        self.verify("gate", self.sha, "--number", "2", "--authorize", pr=self.request())
+        self.tracked.write_text("unreviewed")
+        self.git("commit", "-am", "bad merge")
+        head = self.git("rev-parse", "HEAD")
+        self.git("branch", "-f", "main", head)
+        merged = {**self.request(), "state": "merged"}
+        self.verify("merged", self.sha, "--commit", head, "--number", "2", pr=merged, success=False)
+        self.assertTrue(self.queue("status")["ready"])
+        self.verify("merged", self.sha, "--commit", self.sha, "--number", "2", pr=merged)
+        self.verify("gate", self.sha, "--post")
+        self.verify("gate", self.sha, "--close", success=False)
+
+    def test_squash_merge_and_repeat_preserve_newer_main(self):
+        self.prepare_merge()
+        self.verify("gate", self.sha, "--number", "2", "--authorize", pr=self.request())
+        self.git("checkout", "-q", "main")
+        self.git("commit", "-qm", "squashed", "--allow-empty")
+        commit = self.git("rev-parse", "HEAD")
+        args = ("merged", self.sha, "--number", "2", "--commit", commit)
+        pr = {**self.request(), "state": "merged"}
+        self.verify(*args, pr=pr)
+        self.git("commit", "-qm", "next landing", "--allow-empty")
+        self.verify(*args, pr=pr)
+        self.assertEqual(self.queue("status")["head"], self.git("rev-parse", "HEAD"))
+        self.verify("gate", self.sha, "--post")
+
+    def test_detached_runner_cleanup_failure_invalidates_receipt(self):
+        self.record()
+        error = self.verify("run", self.sha, "--resource", "service", "--cleanup", "/bin/false",
+                            "builder", "build", "C2", "--", "true", success=False)
+        self.assertIn("cleanup failed", error)
+        self.verify("gate", self.sha, success=False)

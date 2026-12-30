@@ -21,8 +21,9 @@ async function mergeVerified(tools, { verify, ticket, host, attempt, repository,
   const quote = value => "'" + String(value).replaceAll("'", "'\\''") + "'";
   const args = ["env", "DSTACK_TICKET_HOST=" + host, "DSTACK_ATTEMPT=" + attempt,
     "python3", verify, ticket, "gate", sha, "--number", number];
+  if (merge === true) args.push("--authorize");
   const cmd = "printf %s " + quote(JSON.stringify(pr)) + " | " + args.map(quote).join(" ");
-  const result = await tools.exec_command({ cmd });
+  const result = await tools.exec_command({ cmd, yield_time_ms: 30000 });
   if (result.exit_code !== 0) throw new Error(result.output || "Verification did not finish");
   const target = JSON.parse(result.output);
   if (target.repository !== repository || target.number !== number || target.expectedHeadSha !== sha) {

@@ -46,7 +46,9 @@ class NativePackagingTest(unittest.TestCase):
         with zipfile.ZipFile(self.repo / "dist" / f"dstack-{version}.zip") as archive:
             self.assertEqual(archive.read("upstream/dstack/skills/ticket-team/SKILL.md"), skill.read_bytes())
             for resource in ("scripts/work.py", "scripts/ticket.py", "scripts/wake.js", "scripts/verify.py",
-                             "scripts/merge.js", "references/coordination.md", "references/verification.md"):
+                             "scripts/merge.js", "scripts/resources.py", "scripts/schedule.py",
+                             "references/assignment.md", "references/scheduling.md",
+                             "references/coordination.md", "references/verification.md"):
                 self.assertEqual(archive.read(f"upstream/dstack/skills/ticket-team/{resource}"),
                                  (skill.parent / resource).read_bytes())
             self.assertIn("skills/ticket-team/SKILL.md", archive.namelist())

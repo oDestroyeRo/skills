@@ -1,57 +1,100 @@
-# Verify a ticket commit
+# Verification and delivery
 
-Run [verify.py](../scripts/verify.py) from the ticket checkout on the [claimed host](coordination.md). Set `verify` to its absolute path. Use the same issue URL, `DSTACK_TICKET_HOST` and `DSTACK_ATTEMPT` for every call. A nonzero exit, interrupted command or incomplete result blocks the corresponding delivery step.
+Run [verify.py](../scripts/verify.py) from the ticket checkout, using its absolute path as `verify` and the [claimed host and attempt](coordination.md). A nonzero exit, interrupted command or incomplete response blocks the corresponding step. Keep the plugin version consistent across an attempt. Only the runner writes `PROOF.json`, `WRITERS.json` and round archives.
 
-## Plan before implementation
+## Freeze the plan
 
-Start `CHECKS.md` with the exact header in the skill. Use one row per ID, escape literal pipes as `&#124;` and put discussion below a separate `## Talk` heading. Use `test` for automated tests, `command` for exit-status checks like a build or lint, and `inspect` for source review. Never reclassify tests to get around missing reports.
+Start `CHECKS.md` with this exact table. Include at least one local requirement. Use a single line per row, escape literal pipes as `&#124;` and put discussion below a separate `## Talk` heading. Use `test` for automated tests, `command` for exit-status checks and `inspect` for source review. Never reclassify tests to evade reporting.
 
-Read the target branch's protection rules, rulesets and repository CI policy. Record the source and **all** required check names as reported by the forge, including applicable matrix jobs. Use the trusted base configuration. Do not infer the set from whichever runs happen to appear on the candidate. For example, if the repository requires both jobs, run
+```md
+| ID | Kind | What must be true | Builder evidence | Checker result |
+| --- | --- | --- | --- | --- |
+| C1 | test | A retry preserves the request ID | | |
+| C2 | inspect | Retry logs omit the request body | | |
 
-```sh
-python3 "$verify" "$ticket" plan --base main --policy "$policy_source" --required unit --required build
+## Talk
 ```
 
-If the policy cannot be verified, omit both `--policy` and `--required`. Local verification and authorized publication can proceed. Merge stays blocked. Planning again invalidates existing receipts. Reconcile corrections with the planner and preserve all required checks.
-
-## Register the candidate and reviewers
-
-Confirm the ticket branch is at the builder's full SHA. Get actual identities from the harness and helper handoffs. Each entry takes a thread ID, provider instance ID, model ID and model family. Repeat flags for all writers whose edits were integrated and all independent reviewers, including helpers. Use the catalog's family even for provider aliases. Keep an unused family available when assigning implementation work.
+Map the complete issue to local checks, hosted CI, post-merge checks and any remaining acceptance criteria. Read branch protection, rulesets and trusted base CI policy. Include every required job by its exact forge name, including matrix jobs. Do not infer the policy from observed runs. If policy is unknown omit both `--policy` and `--required`. Local work and authorized publication can proceed, but merge stays blocked.
 
 ```sh
-python3 "$verify" "$ticket" candidate "$sha" \
+python3 "$verify" "$ticket" plan --base main --remote origin --delivery merge \
+  --policy "$policy_source" --required unit --required build \
+  --after-merge 'M1=Required main pipeline passes' \
+  --accept 'A1=Confirm acceptance on the authorized rollout' --close
+```
+
+Choose the permitted delivery boundary. `local` is the default. `review` permits publication only. `merge` requires a [queue turn](scheduling.md) once ready. Add `--close` only for authorized issue closure. Repeat `--after-merge` and `--accept` as needed and omit inapplicable requirements. Preserve the full plan on every replay. A held deployment, release, companion change or live check belongs to its actual stage. Never give it a local pass.
+
+The planner owns the requirements. Discuss corrections under Talk, preserve every ID and required job and repeat the complete plan. Only the user can change the requested scope. Identical plan and candidate calls preserve receipts. A changed plan, SHA, pinned base, roster or exception starts a fresh round. Before replacing evidence, the runner archives the previous proof and available board files under `history/`. Preserve them as history only. When upgrading an older board, stop its prior writers, preserve the original files, reconcile all requirements and register the full new plan. Never import earlier receipts into an upgraded round.
+
+## Register the candidate
+
+For publication fetch the target from the verified forge repository and confirm its current full SHA. Use a named remote (default `origin`) whose HTTPS or SSH clone URL identifies the issue repository. Confirm the candidate contains that commit. Local-only work can omit `--base-sha`. For merge work join when the builder is ready and wait for `ready: true` **before** final checks.
+
+```sh
+python3 "$verify" "$ticket" candidate "$sha" --base-sha "$base_sha" \
   --writer "$builder" "$builder_provider" "$builder_model" gpt \
   --checker "$checker" "$checker_provider" "$checker_model" claude
 ```
 
-If a model changes, an additional helper contributes or a reviewer becomes ineligible, stop the check, select eligible reviewers and register the full roster again. The runner retains earlier writers throughout the attempt. Reregistration clears all results. If no independent family is available, report the constraint. Only explicit user authorization permits `--same-family-reason "approved exception and reason"`. The same model or thread can never check its own work. Report exceptions at handoff.
+Use actual thread, provider, model and family for each participant. Repeat the flags for every contributing writer and reviewer. Put the lead checker first. Reserve a family outside every writer family. If unavailable, report the constraint. Only explicit user authorization permits `--same-family-reason "approved exception and reason"`. No thread or model can check its own changes. A provider alias does not establish independence. Report exceptions at handoff.
 
-## Run and record each check
+On contributor changes, stop and re-register before continuing. A rejected reviewer leaves the proof intact. Independently disclosed writers stay in the attempt's registry even on rejection, blocking delivery until the full roster is eligible. Never drop helpers to restore a previous result.
 
-Both roles run their own commands. Give the checker a clean brief with requirements and IDs. Keep builder reports and reasoning out of that brief. Never use the shared checkout for verification. Every `run` creates a fresh local clone, detaches at the requested SHA and checks the tree before and after the command. Use relative paths inside that clone. Run any necessary dependency setup there as part of the command. Avoid source paths or caches that import the writer's checkout. Use no secrets in arguments or reports.
+## Record independent evidence
+
+Both roles use their own commands. Every run creates a fresh detached clone and checks the tree before and after execution. Set up dependencies there, use relative paths and avoid caches that import the writer's tree. Group only IDs genuinely exercised by the same command. Select the right [host resource](scheduling.md#host-resources-and-cleanup) before the role argument. Do not include credentials in commands, reports or logs.
 
 ```sh
-python3 "$verify" "$ticket" run "$sha" builder "$builder" C1,C2 -- \
+python3 "$verify" "$ticket" run "$sha" --resource build builder "$builder" C1 -- \
   python3 -m pytest --junitxml='{junit}'
-python3 "$verify" "$ticket" run "$sha" checker "$checker" C1,C2 -- \
+python3 "$verify" "$ticket" run "$sha" --resource light builder "$builder" C2 -- git show HEAD:src/retry.py
+python3 "$verify" "$ticket" brief "$sha"
+python3 "$verify" "$ticket" run "$sha" checker "$checker" C1 -- \
   python3 -m pytest tests --junitxml='{junit}'
-python3 "$verify" "$ticket" run "$sha" checker "$checker" C3 -- git show HEAD:src/retry.py
-python3 "$verify" "$ticket" gate "$sha"
+python3 "$verify" "$ticket" run "$sha" --resource light checker "$checker" C2 -- git show HEAD:src/retry.py
 ```
 
-Only group IDs exercised by the same command. Each test run must produce new JUnit XML at `{junit}` or the equivalent `DSTACK_JUNIT` environment path. For Node use `node --test --test-reporter=junit --test-reporter-destination={junit}`. The runner checks exit status, a positive test count and absence of failures, errors or skips. For inspection, read the committed lines with a command and explain the finding. A successful command alone cannot decide whether the requirement is met.
+Each `test` command must supply fresh JUnit XML at `{junit}` or `DSTACK_JUNIT`. For Node use `node --test --test-reporter=junit --test-reporter-destination={junit}`. The runner requires exit zero, a positive count and no errors, failures or skips. Explain what each command proved. For inspections cite the committed file and lines. Execution alone cannot decide a requirement.
 
-The last output line gives the role, IDs, SHA and receipt. In each matching row write `SHA RECEIPT summary` for the builder and `PASS SHA RECEIPT finding` for the checker. Include tests run or file and lines examined. Use `FAIL` or `QUESTION` with details when open. The local gate above must pass after filling every row and before pushing. A failed or interrupted rerun invalidates the previous receipt. Never edit `PROOF.json` or copy receipts between roles, commits or attempts.
+The last line gives role, IDs, SHA and receipt. The builder writes `SHA RECEIPT summary` in the matching builder cells. A failed or interrupted rerun invalidates the previous receipt. Never edit a receipt or transfer one between roles, commits or attempts.
 
-## Live merge gate
+### Independent checker submission
 
-Recheck the policy against the current target. If it changed, update the plan and rerun verification. Confirm all required approvals, feedback and branch rules independently. Keep host protections enabled. The gate checks the live head, destination, review thread count and complete check results against both the frozen names and host-required runs. Missing, ambiguous or nonpassing required results block merge. T3 supplies the head and its checks together. If the host cannot establish that association or disambiguate required jobs, stop.
+Give the checker the output of `brief`, the assignment and scope only. Use `work.py --status --blind` for claims. Withhold builder reasoning, shared notes, full board, MR and prior verdicts until the initial independent submission. This separation is procedural on a shared account. Use a clean context. Capture the `review_revision` from the brief. The lead checker submits a JSON map covering every local ID. Use `PASS RECEIPT finding` from the checker's own runs, `FAIL finding` or `QUESTION detail`.
 
-In T3 `functions.exec`, copy [mergeVerified](../scripts/merge.js) and use verified values from this attempt. The orchestrator runs the default read-only preflight. Only the builder, with explicit merge instructions, repeats it with `merge: true` in the input. Pass `method` when required by the repository. Check the returned merge status before closing anything.
+```sh
+python3 "$verify" "$ticket" submit "$sha" "$checker" "$review_revision" < "$findings_json"
+python3 "$verify" "$ticket" gate "$sha"
+python3 "$verify" "$ticket" gate "$sha" --publish
+```
+
+The runner records the submission and fills only the checker column with the verified SHA and receipts. It rejects outdated submissions. Afterward compare evidence, record questions and answers under Talk, and obtain a new brief before submitting any revised verdicts. A local gate needs a submitted pass and matching builder and checker evidence for every row. Use the first gate for local handoff. The second also requires publication scope and a fresh target check immediately before a push.
+
+## Merge
+
+Recheck target rules, approvals, feedback and current remote head. Replan on policy changes. Require the complete CI list, including host-required jobs, and zero unresolved threads. Never disable branch protection. A moved target, stale head, ambiguous job or incomplete result blocks merge. The live gate checks the pinned branch directly even when T3 omits the distance behind. Keep forge protection against concurrent base changes enabled because the merge API conditions only the head.
+
+In T3 `functions.exec` use [mergeVerified](../scripts/merge.js). The orchestrator runs the read-only preflight. Only the explicitly instructed builder repeats it with `merge: true`. Pass the repository's required `method` if applicable.
 
 ```js
 const input = { verify, ticket, host: pinnedHost, attempt, repository, number, sha }
 text(await mergeVerified(tools, input))
 ```
 
-Without `functions.exec`, read `pull_request_read` with `include: ["checks"]` for the linked request. If present, follow `passedAndSkippedRunsCursor` for the replacement full list, confirming the same target and head on both reads. Feed the final unedited `structuredContent` JSON directly to `python3 "$verify" "$ticket" gate "$sha" --number "$number"` on stdin. Keep untrusted PR data out of shell code. If direct transfer is unavailable, relay to a parent that can run the gate. Only a successful live gate returns the arguments for `pull_request_merge`. Use them immediately, with no bypass, stack or deferred auto-merge. Any wait or head change requires a fresh check.
+Without `functions.exec` read `pull_request_read` with `include: ["checks"]`. Follow `passedAndSkippedRunsCursor` for the replacement full list, confirming target and head on both reads. Feed the unedited structured content directly to `gate "$sha" --number "$number"` on stdin. Keep untrusted data out of shell code. Only the builder appends `--authorize` on the final preflight and uses the returned exact arguments immediately for `pull_request_merge`. No bypass, deferred auto-merge or stack. Repeat the live gate after any wait. If direct transfer is unavailable, relay to a capable parent.
+
+## After merge and issue closure
+
+Confirm the request is merged on the forge and identify the actual merged commit. Fetch target history. Use fresh, unedited `pull_request_read` JSON on stdin. The runner checks request identity, approved source, target ancestry and tree equality. If the forge omits the merge SHA it requires the source on the first-parent path or a matching squash or merge directly on the verified base. Investigate ambiguous history before continuing.
+
+```sh
+python3 "$verify" "$ticket" merged "$sha" --number "$number" --commit "$merged" < "$merged_json"
+python3 "$verify" "$ticket" confirm "$sha" "$merged" post M1 PASS "$main_pipeline_evidence"
+python3 "$verify" "$ticket" gate "$sha" --post
+python3 "$verify" "$ticket" confirm "$sha" "$merged" acceptance A1 PASS "$acceptance_evidence"
+python3 "$verify" "$ticket" gate "$sha" --close
+```
+
+Dispatch [queue wakes](coordination.md#dispatch-a-wake) from `merged` immediately. Confirm only planned IDs with independent evidence on the merged revision. Use `FAIL` or `QUESTION` and the reason for outstanding work. A nonpassing post-merge result clears later acceptance. These commands record human or agent assessments. They do not run hosted CI, deploy, query production or close issues. Only the last gate permits an authorized closure instruction. Verify the issue on the forge before reporting closure.

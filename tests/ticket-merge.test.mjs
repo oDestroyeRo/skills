@@ -9,6 +9,7 @@ import { runInNewContext } from "node:vm";
 
 const scripts = new URL("../collections/dstack/skills/ticket-team/scripts/", import.meta.url);
 const work = fileURLToPath(new URL("work.py", scripts));
+const schedule = fileURLToPath(new URL("schedule.py", scripts));
 const verify = fileURLToPath(new URL("verify.py", scripts));
 const source = await readFile(new URL("merge.js", scripts), "utf8");
 const mergeVerified = runInNewContext(source + "\nmergeVerified");
@@ -29,18 +30,26 @@ test("T3 merge requires live evidence from the detached runner and the full MR c
     "| ID | Kind | What must be true | Builder evidence | Checker result |\n" +
     "| --- | --- | --- | --- | --- |\n| A | test | committed code passes | " + builder + " | " + checker + " |\n");
   await write("", "");
-  run("git", "init", "-q");
+  run("git", "init", "-q", "-b", "main");
+  env.GIT_SSH_VARIANT = "ssh";
+  env.GIT_SSH_COMMAND = "sh -c 'exec git-upload-pack .'";
+  run("git", "remote", "add", "origin", "git@gitlab.example:" + repository + ".git");
   await writeFile(join(cwd, "test.mjs"), 'import { test } from "node:test"; test("committed", () => {});');
   run("git", "add", "test.mjs");
   run("git", "-c", "user.name=fixture", "-c", "user.email=fixture@example.invalid", "commit", "-qm", "test");
   const sha = run("git", "rev-parse", "HEAD");
   const check = (...args) => run("python3", verify, ticket, ...args);
-  check("plan", "--base", "main", "--policy", "branch rules", "--required", "unit");
-  check("candidate", sha, "--writer", "a", "provider1", "gpt-6", "gpt",
+  run("python3", schedule, ticket, "join", "--base", "main");
+  check("plan", "--base", "main", "--delivery", "merge", "--policy", "branch rules", "--required", "unit");
+  check("candidate", sha, "--base-sha", sha, "--writer", "a", "provider1", "gpt-6", "gpt",
     "--checker", "b", "provider2", "gemini-4", "gemini");
   const receipt = (role, thread) => check("run", sha, role, thread, "A", "--", process.execPath, "--test",
     "--test-reporter=junit", "--test-reporter-destination={junit}", "test.mjs").split(" ").at(-1);
-  await write(sha + " " + receipt("builder", "a") + " node", "PASS " + sha + " " + receipt("checker", "b") + " node");
+  await write(sha + " " + receipt("builder", "a") + " node", "");
+  const id = receipt("checker", "b");
+  const revision = JSON.parse(check("brief", sha)).review_revision;
+  execFileSync("python3", [verify, ticket, "submit", sha, "b", revision],
+    { cwd, env, input: JSON.stringify({ A: "PASS " + id + " node" }) });
   const input = { verify, ticket, host, attempt, repository, number: 4, sha, method: "squash" };
   const pr = {
     repository, number: 4, url: "https://gitlab.example/" + repository + "/-/merge_requests/4",
@@ -53,7 +62,7 @@ test("T3 merge requires live evidence from the detached runner and the full MR c
   let page = pr;
   const tools = {
     exec_command: ({ cmd }) => {
-      const { status, stdout, stderr } = spawnSync("sh", ["-c", cmd], { env: { HOME: cwd, PATH: env.PATH }, cwd, encoding: "utf8" });
+      const { status, stdout, stderr } = spawnSync("sh", ["-c", cmd], { env, cwd, encoding: "utf8" });
       return { exit_code: status, output: stdout + stderr };
     },
     mcp__t3_code__pull_request_read: ({ cursor }) => ({
@@ -66,7 +75,7 @@ test("T3 merge requires live evidence from the detached runner and the full MR c
   first = { ...pr, baseBranch: "release" };
   await assert.rejects(deliver, /target changed/);
   first = pr;
-  for (const change of [{ headSha: "new" }, { repository: "wrong" }, { unresolvedThreads: 1 },
+  for (const change of [{ behindBy: 1 }, { baseSha: "changed" }, { headSha: "new" }, { repository: "wrong" }, { unresolvedThreads: 1 },
     { passedAndSkippedRunsCursor: "again" }, { checkRuns: [{ name: "different", status: "success" }] }]) {
     page = { ...pr, ...change };
     await assert.rejects(deliver);
@@ -75,6 +84,7 @@ test("T3 merge requires live evidence from the detached runner and the full MR c
   assert.equal(merges.length, 0);
   await deliver();
   assert.deepEqual({ ...merges[0] }, { repository, number: 4, expectedHeadSha: sha, method: "squash" });
+  run("python3", schedule, ticket, "leave", "--base", "main");
   run("python3", work, ticket, "--release", "root");
   await assert.rejects(deliver, /stale ticket attempt/);
   assert.equal(merges.length, 1);
