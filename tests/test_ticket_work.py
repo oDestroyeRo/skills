@@ -8,18 +8,23 @@ import unittest
 
 
 SCRIPT = Path(__file__).resolve().parents[1] / "collections/dstack/skills/ticket-team/scripts/work.py"
+ISSUE = "https://github.com/team/demo/issues/1"
 
 
-class TicketWorkTest(unittest.TestCase):
+class TicketFixture(unittest.TestCase):
     def setUp(self):
         home = tempfile.TemporaryDirectory()
         self.addCleanup(home.cleanup)
         self.env = dict(os.environ, HOME=home.name)
-        self.directory = Path(home.name) / ".t3/ticket-checks/demo-1"
+        self.env["DSTACK_TICKET_HOST"] = subprocess.check_output(
+            [sys.executable, str(SCRIPT), "--host-id"], env=self.env, text=True).strip()
+        claim = json.loads(self.update("--claim", "main", "--limit", "8"))
+        self.env["DSTACK_ATTEMPT"] = claim["run"]["attempt"]
+        self.directory = Path(claim["directory"])
         self.board = self.directory / "WORK.md"
         self.notes = self.directory / "NOTES.md"
 
-    def start(self, *args, ticket="demo-1"):
+    def start(self, *args, ticket=ISSUE):
         return subprocess.Popen([sys.executable, str(SCRIPT), ticket, *args], env=self.env,
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
 
@@ -33,6 +38,62 @@ class TicketWorkTest(unittest.TestCase):
         return [json.loads(line[5:]) for line in self.update(*args).splitlines()
                 if line.startswith("WAKE ")]
 
+
+class TicketWorkTest(TicketFixture):
+    def test_one_orchestrator_across_aliases_and_tasks_with_fenced_recovery(self):
+        alias = "https://GITHUB.COM:443/Team/Demo/issues/001/?ref=x#comment"
+        self.update("--claim", "other", "--limit", "8", ticket=alias, success=False)
+        first = self.env["DSTACK_ATTEMPT"]
+        self.assertEqual(json.loads(self.update("--claim", "main", "--limit", "8",
+                                                ticket=alias))["run"]["attempt"], first)
+        self.update("A", "0", "worker", "working", "Build")
+        self.update("--release", "main", success=False)
+        self.update("A", "1", "worker", "done", "Ready")
+        self.update("--release", "other", success=False)
+        self.update("--release", "main")
+        self.update("B", "0", "old", "working", "No ticket", success=False)
+        new = json.loads(self.update("--claim", "next", "--limit", "1"))["run"]
+        self.assertNotEqual(new["attempt"], first)
+        self.update("B", "0", "old", "working", "Stale", success=False)
+        self.update("--release", "next", success=False)
+        self.env["DSTACK_ATTEMPT"] = new["attempt"]
+        self.update("B", "0", "new", "working", "Fresh")
+
+    def test_competing_orchestrators_and_canonical_gitlab_identity(self):
+        url = "https://gitlab.example/group/sub/demo/-/issues/1"
+        jobs = [self.start("--claim", owner, "--limit", "1", ticket=url) for owner in ("a", "b")]
+        for job in jobs:
+            job.communicate(timeout=10)
+        self.assertEqual(sorted(job.returncode for job in jobs), [0, 1])
+        state = json.loads(self.update("--inspect", ticket=url))
+        self.assertNotEqual(Path(state["directory"]), self.directory)
+        self.assertEqual(state["run"]["issue"], "gitlab.example/group/sub/demo#1")
+        for other in (url.replace("/sub/", "/other/"), url.replace("/1", "/2")):
+            self.assertIsNone(json.loads(self.update("--inspect", ticket=other))["run"])
+        self.update("--claim", "x", "--limit", "1", ticket="demo-1", success=False)
+
+    def test_foreign_home_or_missing_authority_cannot_self_elect(self):
+        with tempfile.TemporaryDirectory() as other:
+            self.env["HOME"] = other
+            self.update("--claim", "another", "--limit", "8", success=False)
+            self.update("B", "0", "other", "working", "Another task", success=False)
+            del self.env["DSTACK_TICKET_HOST"]
+            self.update("--claim", "another", "--limit", "8", success=False)
+            self.assertFalse((Path(other) / ".t3").exists())
+
+    def test_ticket_limit_cannot_be_omitted_or_raised_by_a_worker(self):
+        self.update("--release", "main")
+        self.update("--claim", "main", success=False)
+        state = json.loads(self.update("--claim", "main", "--limit", "1"))
+        self.env["DSTACK_ATTEMPT"] = state["run"]["attempt"]
+        self.update("--claim", "main", "--limit", "2", success=False)
+        self.update("A", "0", "x", "working", "Start")
+        self.update("B", "0", "y", "working", "No flag", success=False)
+        self.update("B", "0", "y", "working", "Bigger", "--limit", "2", success=False)
+        self.update("A", "1", "x", "waiting", "Pause")
+        self.update("B", "0", "y", "working", "Start")
+        self.update("A", "2", "x", "working", "No flag resume", success=False)
+
     def test_concurrent_claims_preserve_independent_work_and_reject_duplicates(self):
         tasks = ["C1", "C2", "C3", "C4", "C1", "C1"]
         processes = [self.start(task, "0", f"builder/{i}", "working", "Investigate")
@@ -45,7 +106,6 @@ class TicketWorkTest(unittest.TestCase):
             self.assertEqual(rows.count(f"| {task} |"), 1)
 
     def test_wait_resume_handoff_and_stale_updates(self):
-        self.directory.mkdir(parents=True)
         checks = self.directory / "CHECKS.md"
         checks.write_text("Independent evidence\n")
         self.update("C7", "0", "builder/a", "working", "Read retry policy")
@@ -88,11 +148,13 @@ class TicketWorkTest(unittest.TestCase):
     def test_refuses_to_follow_ticket_or_board_symlink(self):
         other = self.directory.parent / "demo-2"
         other.mkdir(parents=True)
+        original = self.directory.with_name("original")
+        self.directory.rename(original)
         self.directory.symlink_to(other, target_is_directory=True)
         self.update("C1", "0", "planner", "working", "Research", success=False)
         self.assertFalse((other / "WORK.md").exists())
         self.directory.unlink()
-        self.directory.mkdir()
+        original.rename(self.directory)
         self.board.symlink_to(other / "WORK.md")
         self.update("C1", "0", "planner", "working", "Research", success=False)
         self.assertTrue(self.board.is_symlink())
@@ -161,7 +223,6 @@ class TicketWorkTest(unittest.TestCase):
         self.assertFalse(self.wakes("--status"))
 
     def test_legacy_board_immediate_wake_and_no_dependency_cycles(self):
-        self.directory.mkdir(parents=True)
         self.board.write_text("# Ticket work\n\n| Task | Revision | Owner | State | Scope, dependency or handoff |\n"
                               "| --- | --- | --- | --- | --- |\n| A | 1 | planner | working | Prior |\n")
         self.update("B", "0", "planner/edge", "working", "Look up details")

@@ -18,12 +18,12 @@ Never take over a delegate's work, even for a small fix. If a delegate is blocke
 
 ## Delegation
 
-- Use one main chat per ticket. Check `orchestrator_capabilities` before the first `delegate_task`. By default use this chat's model for the builder. Choose a model different from the builder's for both planner and checker.
-- Start the planner, builder and checker once each when first needed with `delegate_task` at high effort and `isolation: "shared"`. Keep each role's `childThreadId` and use `t3_thread_send` for follow-ups, fixes and rechecks. After a summary, recover the existing threads, reread `WORK.md` and `CHECKS.md`, and confirm the current commit.
+- Use one main chat per ticket. Check `orchestrator_capabilities` before the first `delegate_task`. Default to this chat's model for the builder and a different model for the planner. Reserve a different model family for the checker and its helpers. Track the actual thread, provider, model and family of every contributor, including helper edits and failovers. A provider change alone does not establish independence.
+- Start each role when first needed with `delegate_task` at high effort. Use shared access to the ticket board and repository, with all verification in [fresh detached checkouts](references/verification.md). Keep each role's `childThreadId` and use `t3_thread_send` for follow-ups, fixes and rechecks while the role remains eligible. After a summary, recover the existing threads, confirm the ticket attempt, reread the board and confirm the current commit.
 - Send each role its assignment, relevant ticket details, user limits, checkout, file paths and expected result. Keep one writer per worktree and one writer at a time for `CHECKS.md`. Isolate concurrent code edits in separate worktrees. Only the builder integrates them. Keep the ticket checkout unchanged while the checker works.
 - Include the following instruction in every role brief and follow-up. Supply the board path, [coordination commands](references/coordination.md), current limits, parent contact and verified peer contacts for this assignment. Explicitly lift any outdated helper ban you added to an earlier brief. Preserve user and harness restrictions.
 
-> On each assignment, follow-up or new discovery, check current claims and dependencies. Recruit specialists directly for useful independent work, including further helpers. Keep quick or dependent steps local. Choose a temporary specialty, distinct task, fresh or inherited context, permissions, expected result and board access or relay contact for each recruit. Pass this entire instruction and the coordination commands on to them and repeat it on follow-ups. Dispatch ready dependencies, return findings and release unfinished claims before retiring. Verify each result and own the outcome. Stay within this ticket team, budget and assigned permissions.
+> On each assignment, follow-up or new discovery, check current claims and dependencies. Recruit specialists directly for useful independent work, including further helpers. Keep quick or dependent steps local. Choose a temporary specialty, distinct task, fresh or inherited context, permissions, expected result and board access or relay contact for each recruit. Pass this instruction, ticket host, attempt and coordination commands on to them and repeat them on follow-ups. Report every writer and reviewer with actual thread, provider, model and family before accepting their work. Dispatch ready dependencies, return findings and release unfinished claims before retiring. Verify each result and own the outcome. Stay within this ticket team, budget and assigned permissions.
 
 ### Choosing specialists and context
 
@@ -34,7 +34,7 @@ Never take over a delegate's work, even for a small fix. If a delegate is blocke
 
 ## Coordination
 
-Use one ticket directory at `~/.t3/ticket-checks/<project>-<ticket>/` on the ticket host. Read the [coordination commands](references/coordination.md) before claiming work. Use [scripts/work.py](scripts/work.py) to update both tables. Peers without access relay through a parent.
+Read the [coordination commands](references/coordination.md) before launch. Use [work.py](scripts/work.py) on the pinned ticket host to claim the canonical issue URL for one orchestrator, set the worker limit and obtain the ticket directory and attempt. Peers without access relay through a parent. Never elect a second host or create a local substitute board.
 
 - **Tasks.** Search `WORK.md` by task, owner or dependency before starting. Claim each distinct task as `working` before launch and pass its ID, owner and current revision to the helper. Release failed launches. Keep scope, handoffs and the relevant SHA current. On conflict, reread and coordinate with the owner.
 - **Dependencies.** Use `waiting --after` for named prerequisites. On a `WAKE` event, immediately resume the verified owner in its existing thread or relay through a parent. Check for missed events on recovery. Recheck ownership, dependencies, budget and SHA before resuming. Use completion notifications instead of polling.
@@ -44,30 +44,29 @@ Use one ticket directory at `~/.t3/ticket-checks/<project>-<ticket>/` on the tic
 
 ## CHECKS.md
 
-Keep it at `~/.t3/ticket-checks/<project>-<ticket>/CHECKS.md`, outside the repository. Keep the draft MR text next to it as `MR.md`.
+Keep this table first in `CHECKS.md` in the claimed directory next to `MR.md`. Follow [verification and merge commands](references/verification.md) for the row format, runner receipts and CI policy. Only [verify.py](scripts/verify.py) writes `PROOF.json`.
 
-| ID | What must be true | Builder evidence | Checker result |
-| --- | --- | --- | --- |
+| ID | Kind | What must be true | Builder evidence | Checker result |
+| --- | --- | --- | --- | --- |
 
-- The planner writes the rows. Only the builder fills in *Builder evidence* and writes `MR.md`. Only the checker fills in *Checker result* with `PASS`, `FAIL` or `QUESTION`, the commit, and the command it ran or the lines it read.
+- The planner writes the rows. Only the builder fills in *Builder evidence* and writes `MR.md`. Only the checker fills in *Checker result* with `PASS`, `FAIL` or `QUESTION`. A pass needs the full SHA, matching execution receipt and a short explanation.
 - Nobody removes a row or makes it easier. The planner can correct a wrong row, and the checker then tests that row again. A change to what the ticket asks for needs the user.
 - Have delegates record each question, answer and disagreement on one line under `## Talk`. A question never fails a check or ends the ticket.
 
 ## Steps
 
-1. **Start.** Read the ticket and its comments. Compare any open MR, local and remote branches, existing `CHECKS.md` and `WORK.md`. Reconcile active claims with the actual threads and checkout before resuming. Ask the user if someone else is actively working on it. If this chat is in the project's main checkout, call `t3_worktree_handoff` with a ticket branch and resume there before starting delegates.
-2. **Plan.** Ask the planner for one row per requirement, edge case and existing behavior to preserve. Each row must be testable before push. Check CI separately at merge. Route scope questions to the planner and ask the user only for product decisions.
-3. **Build.** Have the builder implement the plan, run relevant tests, commit, write `MR.md` and fill in its evidence. Require the commit SHA and test results, then have the builder stop before pushing.
-4. **Check.** Confirm all builder writes have stopped and the checkout matches the returned SHA. Send that SHA and the requirements to the checker. The checker and its helpers independently examine the code and run tests before reading builder evidence or discussing results with the builder. The checker verifies each finding and judges every row.
+1. **Start.** Read the ticket and comments. Inspect ownership, any open MR, branches and prior boards. Reconcile with actual threads before resuming. Ask the user if someone else is actively working on it. If in the main checkout, call `t3_worktree_handoff` with a ticket branch and resume there. Claim the ticket before launching delegates.
+2. **Plan.** Ask the planner for one testable row per requirement, edge case and existing behavior to preserve. Record the plan, base branch and required CI names from repository policy before building. Route scope questions to the planner and ask the user only for product decisions.
+3. **Build.** Have the builder implement, test, commit and return the full SHA and contributor list. Stop writes to the checkout. Register the candidate with all writers and independent reviewers. Have the builder run its checks through the runner, record evidence and prepare `MR.md` before pushing.
+4. **Check.** Send just the requirements, SHA and verification instructions to the checker. The checker and its helpers examine committed files and run their own checks through the runner before reading builder evidence or discussing findings. The checker verifies each finding and judges every row. Re-register any changed roster and renew evidence.
 5. **Resolve findings.** Continue until the checker records `PASS` for every row on the current SHA.
    - For `QUESTION`, let the checker ask the planner or builder directly for the missing detail after its independent review. Relay the question if needed.
-   - For `FAIL`, send the finding to the builder for a fix, tests, updated evidence and a new commit. Return the new SHA to the checker. It retests failed and affected rows and confirms which prior passes still hold on that SHA.
+   - For `FAIL`, send the finding to the builder for a fix and a new commit. Repeat steps 3–4. Each new SHA needs fresh receipts for every row.
    - For a disagreement, relay the evidence to the checker for a decision. If a row stays open after three rounds, give the user both sides in one short message.
-6. **Publish.** Verify all rows passed on the builder's SHA. Direct the builder to push only that SHA if needed, open or update the MR with `MR.md` and return the URL and remote head SHA. Link the MR in this chat, confirm the head and route existing feedback.
+6. **Publish.** Require a successful local `verify.py` gate. Direct the builder to push only that SHA if needed, open or update the MR with `MR.md` and return the URL and remote head SHA. Link the MR in this chat, confirm the head and route existing feedback.
    - When waiting for CI or review, call `watch_pull_request` in this chat and end the turn. Use `until: "merged"` when responsible for merging or `until: "checks"` for handoff after CI. The watch stays active across wakes.
-7. **Repair.** Recheck the live MR on each wake. Route CI failures, review findings and conflicts to the same builder. Require updated evidence and a new SHA for changes. Repeat steps 4–6 for each fix.
-   - If the remote head changes unexpectedly at any stage, pause publication and merge. Check for concurrent work as in step 1. Have the builder reconcile the checkout without overwriting others' work, refresh evidence and return the new SHA. Resume at step 4.
-8. **Merge.** Verify the current MR head has `PASS` on every row, passing CI and no open review comments. Only then direct the builder to recheck those conditions and call `pull_request_merge` with that exact `expectedHeadSha`. Confirm the merge, have the builder close the ticket if still open, verify closure and tell the user.
+7. **Repair.** Recheck the live MR on each wake. Route CI failures, review findings and conflicts to the same builder. Repeat steps 3–6 for each fix. If the remote head changes unexpectedly, pause delivery, check for concurrent work and reconcile without overwriting others' changes.
+8. **Merge.** Recheck repository policy, required approvals and review feedback. Require a successful [live merge gate](references/verification.md) before directing the builder to repeat it and merge with the exact `expectedHeadSha`. Confirm the merge, have the builder close the ticket if still open, verify closure and report the result. Retire remaining claims and release the attempt only at a final stopping point.
 
 ## Always
 

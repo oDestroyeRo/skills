@@ -1,13 +1,14 @@
 """Coordinate ticket tasks and shared notes without losing concurrent changes."""
 
 import argparse
-import fcntl
 import hashlib
 import json
-import os
-from pathlib import Path
-import tempfile
+import sys
 from typing import NamedTuple
+import uuid
+
+sys.dont_write_bytecode = True  # Installed skills must stay immutable.
+from ticket import host_id, issue_key, locked, write_atomic
 
 
 LEGACY = (
@@ -91,15 +92,7 @@ def format_row(key, row):
 
 
 def write_rows(path, header, rows):
-    temp = tempfile.NamedTemporaryFile(dir=path.parent, mode="w", encoding="utf-8", delete=False)
-    try:
-        with temp:
-            temp.write(header)
-            for key, row in rows.items():
-                print(format_row(key, row), file=temp)
-        os.replace(temp.name, path)
-    finally:
-        Path(temp.name).unlink(missing_ok=True)
+    write_atomic(path, header + "".join(format_row(key, row) + "\n" for key, row in rows.items()))
 
 
 def shared_notes(path, args):
@@ -148,15 +141,15 @@ def outstanding(rows, row):
     return [key for key in row.after.split() if rows[key].state != "done"]
 
 
-def ready(rows, ticket):
+def ready(rows, attempt):
     events = {}
     for key, row in rows.items():
         if row.state != "waiting" or not row.after or outstanding(rows, row):
             continue
         # A reopened prerequisite creates a new wake even if the waiter has not run.
         inputs = [(dep, rows[dep].revision) for dep in row.after.split()]
-        identity = json.dumps([ticket, key, row.owner, row.revision, inputs]).encode()
-        events[key] = dict(task=key, owner=row.owner, revision=row.revision,
+        identity = json.dumps([attempt, key, row.owner, row.revision, inputs]).encode()
+        events[key] = dict(task=key, owner=row.owner, revision=row.revision, attempt=attempt,
                            clientRequestId="dstack-" + hashlib.sha256(identity).hexdigest())
     return events
 
@@ -200,7 +193,7 @@ def change_task(rows, args):
             raise ValueError(f"{key} still needs {' '.join(pending)}")
         # Taking over a released task also takes over its outstanding dependencies.
         state, after = "waiting", old.after
-    if args.limit is not None and state == "working":
+    if state == "working":
         active = working_owners(rows)
         if owner not in active and len(active) >= args.limit:
             raise ValueError("Working owner limit reached. Reuse an active owner or wait.")
@@ -221,7 +214,7 @@ def retire(rows, args):
     return f"Released {len(active)} task(s) for {owner}"
 
 
-def tasks(path, args):
+def tasks(path, args, run):
     rows = read_rows(path, WORK)
     if args.status:
         active = sorted(working_owners(rows))
@@ -229,11 +222,12 @@ def tasks(path, args):
         for key, row in rows.items():
             if row.state != "done":
                 print(format_row(key, row._replace(after=" ".join(outstanding(rows, row)))))
-        events = ready(rows, args.ticket)
+        events = ready(rows, run["attempt"])
     else:
-        before = ready(rows, args.ticket)
+        args.limit = min(run["limit"], args.limit or run["limit"])
+        before = ready(rows, run["attempt"])
         result = retire(rows, args) if args.retire else change_task(rows, args)
-        events = {key: event for key, event in ready(rows, args.ticket).items()
+        events = {key: event for key, event in ready(rows, run["attempt"]).items()
                   if before.get(key) != event}
         write_rows(path, WORK, rows)
         print(result)
@@ -241,14 +235,38 @@ def tasks(path, args):
         print("WAKE", json.dumps(event))
 
 
+def ownership(directory, args, run):
+    path = directory / "RUN.json"
+    if args.claim:
+        if run and (run["owner"] != args.claim or run["limit"] != args.limit):
+            raise ValueError(f"Ticket already claimed by {run['owner']} with limit {run['limit']}")
+        if not run:
+            run = dict(issue=issue_key(args.ticket), host=host_id(), owner=identifier(args.claim),
+                       attempt=uuid.uuid4().hex, limit=args.limit)
+            write_atomic(path, json.dumps(run) + "\n")
+    elif args.release is not None:
+        if args.release != run["owner"]:
+            raise ValueError("Only the current ticket owner may release it")
+        if any(row.state in ("working", "waiting") for row in read_rows(directory / "WORK.md", WORK).values()):
+            raise ValueError("Finish or retire outstanding tasks before releasing the ticket")
+        path.unlink()
+        run = None
+    print(json.dumps(dict(directory=str(directory), run=run)))
+
+
 def main():
-    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    parser.add_argument("ticket", help="Directory name under ~/.t3/ticket-checks")
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--host-id", action="version", version=host_id(), help="Print the local host and home")
+    parser.add_argument("ticket", help="Canonical GitHub or GitLab issue URL")
     parser.add_argument("change", nargs="*", metavar="TASK REV OWNER STATE NOTE")
     parser.add_argument("--after", nargs="+", action="extend", default=[], metavar="TASK",
                         help="Wait for all listed tasks")
-    parser.add_argument("--limit", type=int, help="Maximum distinct working owners when claiming or resuming")
+    parser.add_argument("--limit", type=int, help="Set the ticket capacity at claim or request a tighter limit")
     actions = parser.add_mutually_exclusive_group()
+    actions.add_argument("--claim", metavar="THREAD", help="Claim this ticket for one orchestrator")
+    actions.add_argument("--inspect", action="store_true", help="Show the ticket directory and active run")
+    actions.add_argument("--release", metavar="THREAD", help="Release a stopped ticket attempt")
     actions.add_argument("--status", action="store_true", help="List active work and pending wakes")
     actions.add_argument("--queue", nargs=2, metavar=("TASK", "NOTE"), help="Register unclaimed work")
     actions.add_argument("--retire", nargs="+", metavar=("OWNER", "TASK=REV"))
@@ -258,29 +276,27 @@ def main():
     actions.add_argument("--search", nargs="?", const="", metavar="KEYWORD")
     parser.add_argument("--kind", help="Filter note searches by kind")
     args = parser.parse_args()
-    if args.ticket in ("", ".", "..") or "/" in args.ticket:
-        parser.error("Expected a single ticket directory name")
     notes = args.search is not None or args.post or args.edit or args.delete
+    if args.limit is not None and args.limit < 1:
+        parser.error("Expected a positive --limit")
     if args.kind is not None and args.search is None:
         parser.error("--kind requires --search")
-    if notes or args.status or args.retire or args.queue:
+    if args.claim is not None:
+        if not args.claim or args.change or args.after or args.limit is None:
+            parser.error("Use --claim THREAD --limit N")
+    elif notes or args.status or args.retire or args.queue or args.inspect or args.release is not None:
         if args.change or args.after or args.limit is not None:
             parser.error("Use one board operation at a time")
-    elif len(args.change) != 5 or (args.limit is not None and args.limit < 1):
+    elif len(args.change) != 5:
         parser.error("Expected TASK REV OWNER STATE NOTE and optional positive --limit")
-    directory = Path.home() / ".t3" / "ticket-checks" / args.ticket
     try:
-        directory.mkdir(parents=True, mode=0o700, exist_ok=True)
-        # The directory stays stable while an atomic rename replaces either table.
-        fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-        try:
-            fcntl.flock(fd, fcntl.LOCK_EX)
-            if notes:
+        with locked(args.ticket, require_attempt=not (args.claim or args.inspect)) as (directory, run):
+            if args.claim or args.inspect or args.release is not None:
+                ownership(directory, args, run)
+            elif notes:
                 shared_notes(directory / "NOTES.md", args)
             else:
-                tasks(directory / "WORK.md", args)
-        finally:
-            os.close(fd)
+                tasks(directory / "WORK.md", args, run)
     except (OSError, ValueError, KeyError) as error:
         parser.exit(1, f"work.py: {error}\n")
 

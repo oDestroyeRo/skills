@@ -1,6 +1,25 @@
 # Coordinate one ticket
 
-Run on the ticket host, using the same user home across worktrees. Set `work` to the absolute path of [work.py](../scripts/work.py) and `ticket` to `<project>-<ticket>`. Use the current helper for all writers. It reads older boards and adds an After column when writing. The files live under `~/.t3/ticket-checks/$ticket/`. Relay commands and results through the parent if a specialist lacks access.
+## One orchestrator per issue
+
+Set `work` to the absolute path of [work.py](../scripts/work.py) and `ticket` to the canonical issue URL from `read_issue`. The key includes the forge host, full repository namespace and issue number. A digest of that key names the directory under `~/.t3/ticket-checks/`.
+
+Pin a single machine and account for all starts on the repository. Obtain `python3 "$work" --host-id` once on the designated host and use that **same literal value** for `DSTACK_TICKET_HOST` in every launch environment. Get the pin from shared operator settings. Never compute a new pin on each caller. If the pin is missing or the host is unreachable, resolve the authority before starting. Relay remote operations through the parent on that host. Independent homes cannot negotiate ownership.
+
+Use the main thread ID for `owner`. Choose a positive `limit` for distinct working owners within user and harness limits, including unattended helpers. Run these commands on the pinned host. Supply the environment to each new shell.
+
+```sh
+export DSTACK_TICKET_HOST="$pinned_host"
+python3 "$work" "$ticket" --inspect
+python3 "$work" "$ticket" --claim "$owner" --limit "$limit"
+# Use directory and run.attempt from the returned JSON.
+export DSTACK_ATTEMPT="$attempt"
+python3 "$work" "$ticket" --status
+```
+
+The ticket claim is atomic. Repeating it with the same owner and limit recovers the attempt. A different owner or limit conflicts. Keep the attempt until the ticket ends, including across CI waits, summaries and retries. Give delegates the directory, issue URL, pinned host and current attempt. Never adopt a different attempt on a stale update. Reconcile with the orchestrator first.
+
+For a final handoff or recovery, confirm the previous orchestrator and workers have stopped, retire outstanding work, then run `python3 "$work" "$ticket" --release "$owner"` with the old attempt. Claim afresh for a new owner. Old receipts and wakes expire. Never release a live owner or delete the lock files. Before migrating a legacy `<project>-<ticket>` board, verify its identity and stop old writers. Preserve its files, bring forward the reconciled tasks and notes, and refresh checks in the new format. The current helper can read old task rows.
 
 ## Claim, wait and release
 
@@ -14,7 +33,7 @@ python3 "$work" "$ticket" retry 1 builder/retry waiting "Need interface" --after
 python3 "$work" "$ticket" api 1 builder/api done "Interface in retry.py at abc123"
 ```
 
-- If an active-worker budget applies, pass `--limit N` on **every** claim and resume, including by helpers. The helper counts distinct working owners under the board lock. It cannot measure real processes, tokens or money. Use the tighter of the user and harness limits. At capacity, defer the claim or let a working owner handle it. Reconsider queued work when a slot opens.
+- The ticket limit applies under the lock to every claim and resume. A per-task `--limit N` can only tighten it. At capacity, defer the claim or reuse a working owner. Reconsider queued work when a slot opens. The harness still governs processes, tokens and cost.
 - Register a missing prerequisite with `python3 "$work" "$ticket" --queue fixture "Prepare test data"`. This creates an open task at revision 1 without using a slot. Arrange for someone to claim it.
 - List all prerequisite task IDs after `--after`. For a new wait on an external event, omit the flag and identify who will notify you. Editing a waiting note preserves its dependencies unless you supply a replacement list. The last column of `--status` shows only unfinished prerequisites. Work elsewhere or yield. A task wait alone does not suspend a thread.
 - The last prerequisite to finish emits a `WAKE` line. So does registering a wait that is already satisfied. Dispatch it immediately as described below. The task stays waiting until its owner checks the current revision, prerequisites and SHA, then resumes with `working`. In this example the retry owner uses revision 2. If the event is for yourself, continue locally.
@@ -30,12 +49,12 @@ In T3 with `functions.exec`, use [updateAndWake](../scripts/wake.js) in the same
 const contacts = new Map([
   ["builder/retry", { threadId: retryThread, brief: retryFollowUp }]
 ])
-text(await updateAndWake(tools, completionCommand, contacts))
+text(await updateAndWake(tools, completionCommand, contacts, attempt))
 ```
 
-For other providers, handle each `WAKE` JSON record with the same verified contact and `t3_thread_send` in auto mode. Pass the event's `clientRequestId` unchanged. Keep the original thread context. Track any returned task ID. A notification means recheck readiness, never approval to deliver.
+For other providers, validate each `WAKE` JSON record and its attempt separately. Use the verified contact and `t3_thread_send` in auto mode. Pass the event's `clientRequestId` unchanged. Keep the original thread context. Track any returned task ID. A notification means recheck readiness, never approval to deliver.
 
-If a contact is missing, read-only, waiting on a human, or delivery reports `relay`, pass the event to its parent for safe delivery. Never answer a pending request with a wake. If the board command was interrupted, confirm the result before retrying. On recovery, `--status` lists unfinished work and replays ready events with stable request IDs. Redeliver only missed notifications. Ignore stale events and duplicates. Do not poll the board or delegates.
+If a contact is missing, read-only, waiting on a human, or delivery is unconfirmed or reports `relay`, pass the event to its parent for safe delivery. Never answer a pending request with a wake. Continue past malformed records and recover from `--status` instead of forwarding invalid data. If the board command was interrupted, confirm the result before retrying. On recovery, `--status` lists unfinished work and replays ready events with stable request IDs. Redeliver only missed notifications. Ignore stale events and duplicates. Do not poll the board or delegates.
 
 ## Share technical notes
 
