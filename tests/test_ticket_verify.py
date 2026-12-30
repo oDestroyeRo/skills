@@ -9,9 +9,9 @@ from test_ticket_work import ISSUE, SCRIPT, TicketFixture
 
 VERIFY = SCRIPT.with_name("verify.py")
 SCHEDULE = SCRIPT.with_name("schedule.py")
-WRITER = ("--writer", "build", "codex", "gpt-6", "gpt")
-CHECKER = ("--checker", "review", "claude-code", "claude-opus-5", "claude")
-HEADER = ("| ID | Kind | What must be true | Builder evidence | Checker result |\n"
+WRITER = ("--changed-by", "build", "codex", "gpt-6", "gpt")
+INDEPENDENT = ("--verify-with", "review", "claude-code", "claude-opus-5", "claude")
+HEADER = ("| ID | Kind | What must be true | Implementation evidence | Independent result |\n"
           "| --- | --- | --- | --- | --- |\n")
 PASS = '<testsuite tests="1"><testcase name="fixture"/></testsuite>'
 
@@ -37,7 +37,7 @@ class VerificationTest(TicketFixture):
         self.plan = ("plan", "--base", "main", "--policy", "protected branch",
                      "--required", "unit", "--required", "build")
         self.verify(*self.plan)
-        self.verify("candidate", self.sha, *WRITER, *CHECKER)
+        self.verify("candidate", self.sha, *WRITER, *INDEPENDENT)
 
     def git(self, *args):
         return subprocess.check_output(["git", *args], cwd=self.repo, env=self.env, text=True).strip()
@@ -49,26 +49,25 @@ class VerificationTest(TicketFixture):
         self.assertEqual(proc.returncode == 0, success, proc.stdout + proc.stderr)
         return proc.stdout if success else proc.stderr
 
-    def write_checks(self, builder="", checker=""):
-        self.table.write_text(HEADER + f"| C1 | test | reads the commit | {builder} | {checker} |\n"
-                              + "| C2 | command | clean build | " + builder + " | " + checker + " |\n\n## Talk\n")
+    def write_checks(self, implementation="", independent=""):
+        self.table.write_text(HEADER + f"| C1 | test | reads the commit | {implementation} | {independent} |\n"
+                              + f"| C2 | command | clean build | {implementation} | {independent} |\n\n## Talk\n")
 
-    def execute(self, role, snippet="", report=PASS, success=True):
-        thread = "build" if role == "builder" else "review"
+    def execute(self, thread, snippet="", report=PASS, success=True):
         code = ("from pathlib import Path; import os; "
                 "assert Path('value').read_text() == 'committed'; "
                 "assert not Path('cache').exists(); "
                 "assert not Path('local').exists(); " + snippet)
         if report is not None:
             code += f"Path(os.environ['DSTACK_JUNIT']).write_text({report!r})"
-        out = self.verify("run", self.sha, role, thread, "C1,C2", "--", sys.executable, "-c", code,
+        out = self.verify("run", self.sha, thread, "C1,C2", "--", sys.executable, "-c", code,
                           success=success)
         return out.split()[-1] if success else out
 
     def record(self):
-        builder = self.execute("builder")
-        self.write_checks(f"{self.sha} {builder} ran fixture")
-        receipt = self.execute("checker")
+        implementation = self.execute("build")
+        self.write_checks(f"{self.sha} {implementation} ran fixture")
+        receipt = self.execute("review")
         self.submit({"C1": f"PASS {receipt} read value", "C2": f"PASS {receipt} build"})
 
     def submit(self, findings, thread="review", success=True, revision=None):
@@ -89,7 +88,7 @@ class VerificationTest(TicketFixture):
         self.sha = self.git("rev-parse", "HEAD")
         self.verify(*self.plan, "--delivery", "merge", *options)
         self.assertTrue(self.queue("join")["ready"])
-        self.verify("candidate", self.sha, "--base-sha", self.base, *WRITER, *CHECKER)
+        self.verify("candidate", self.sha, "--base-sha", self.base, *WRITER, *INDEPENDENT)
         self.record()
 
     def request(self):
@@ -112,17 +111,17 @@ class VerificationTest(TicketFixture):
         self.assertEqual(self.tracked.read_text(), "even dirtier")
         self.assertEqual(self.git("show", ":value"), "dirty")
         self.assertEqual(len(self.git("worktree", "list").splitlines()), 1)
-        self.execute("checker", "raise SystemExit(7); ", success=False)
+        self.execute("review", "raise SystemExit(7); ", success=False)
         self.verify("gate", self.sha, success=False)
 
     def test_dirty_runner_and_missing_failed_empty_or_skipped_reports_block(self):
-        self.execute("checker", "Path('value').write_text('modified'); ", success=False)
+        self.execute("review", "Path('value').write_text('modified'); ", success=False)
         for report in (None, "not XML", "<testsuite/>", '<testsuite tests="2"><testcase/></testsuite>',
                        '<testsuite failures="1"><testcase/></testsuite>',
                        "<testsuite><testcase><skipped/></testcase></testsuite>",
                        "<testsuite><testcase><error/></testcase></testsuite>"):
             with self.subTest(report=report):
-                self.execute("checker", report=report, success=False)
+                self.execute("review", report=report, success=False)
         self.verify("gate", self.sha, success=False)
 
     def test_missing_changed_or_stale_verdict_and_plan_cannot_pass(self):
@@ -141,29 +140,29 @@ class VerificationTest(TicketFixture):
         self.verify("gate", self.sha, success=False)
         sha = self.git("rev-parse", "HEAD")
         self.verify("gate", sha, success=False)
-        self.verify("candidate", sha, *WRITER, *CHECKER)
+        self.verify("candidate", sha, *WRITER, *INDEPENDENT)
         self.verify("gate", sha, success=False)
 
-    def test_every_writer_and_checker_counts_across_providers_and_failover(self):
-        helper = ("--writer", "helper", "proxy", "pool/claude-sonnet-5", "sonnet")
-        self.verify("candidate", self.sha, *WRITER, *helper, *CHECKER, success=False)
-        self.verify("candidate", self.sha, *WRITER, *CHECKER, success=False)
-        self.verify("candidate", self.sha, *WRITER, *CHECKER,
-                    "--checker", "alt", "proxy", "gpt-5", "other", success=False)
-        self.verify("candidate", self.sha, *WRITER, *CHECKER, *helper,
+    def test_every_writer_and_reviewer_counts_across_providers_and_failover(self):
+        helper = ("--changed-by", "helper", "proxy", "pool/claude-sonnet-5", "sonnet")
+        self.verify("candidate", self.sha, *WRITER, *helper, *INDEPENDENT, success=False)
+        self.verify("candidate", self.sha, *WRITER, *INDEPENDENT, success=False)
+        self.verify("candidate", self.sha, *WRITER, *INDEPENDENT,
+                    "--verify-with", "alt", "proxy", "gpt-5", "other", success=False)
+        self.verify("candidate", self.sha, *WRITER, *INDEPENDENT, *helper,
                     "--same-family-reason", "explicit user override")
-        self.verify("candidate", self.sha, *WRITER, "--checker", "build", "alt", "gemini-4", "gemini",
+        self.verify("candidate", self.sha, *WRITER, "--verify-with", "build", "alt", "gemini-4", "gemini",
                     success=False)
-        self.verify("candidate", self.sha, *WRITER, "--checker", "other", "alt", "pool/gpt-6", "gpt",
+        self.verify("candidate", self.sha, *WRITER, "--verify-with", "other", "alt", "pool/gpt-6", "gpt",
                     "--same-family-reason", "unavailable", success=False)
-        self.verify("run", self.sha, "checker", "stranger", "C1", "--", "true", success=False)
+        self.verify("run", self.sha, "stranger", "C1", "--", "true", success=False)
 
     def test_unverified_policy_blocks_merge_even_with_passing_host_results(self):
-        self.update("--release", "main")
-        self.env["DSTACK_ATTEMPT"] = json.loads(self.update("--claim", "next", "--limit", "2"))["run"]["attempt"]
+        self.update("--release")
+        self.env["DSTACK_ATTEMPT"] = json.loads(self.update("--start", "--limit", "2"))["run"]["attempt"]
         self.verify("gate", self.sha, success=False)
         self.verify("plan", "--base", "main")
-        self.verify("candidate", self.sha, *WRITER, *CHECKER)
+        self.verify("candidate", self.sha, *WRITER, *INDEPENDENT)
         self.record()
         self.verify("gate", self.sha)
         pr = dict(repository="team/demo", url="https://github.com/team/demo/pull/2", number=2,
@@ -194,18 +193,18 @@ class VerificationTest(TicketFixture):
             runs = [pr["checkRuns"][0], {**pr["checkRuns"][1], **bad}]
             self.verify(*args, pr={**pr, "checkRuns": runs}, success=False)
 
-    def test_identical_replays_and_rejected_checker_preserve_every_receipt(self):
+    def test_identical_replays_and_rejected_reviewer_preserve_every_receipt(self):
         self.record()
         path = self.directory / "PROOF.json"
         original = path.read_bytes()
         self.verify("plan", "--base", "main", "--policy", "protected branch",
                     "--required", "build", "--required", "unit")
-        self.verify("candidate", self.sha, *WRITER, *CHECKER)
-        self.verify("candidate", self.sha, *WRITER, "--checker", *WRITER[1:], success=False)
+        self.verify("candidate", self.sha, *WRITER, *INDEPENDENT)
+        self.verify("candidate", self.sha, *WRITER, "--verify-with", *WRITER[1:], success=False)
         self.assertEqual(original, path.read_bytes())
         self.assertFalse((self.directory / "history").exists())
         self.verify("gate", self.sha)
-        self.verify("candidate", self.sha, *WRITER, "--checker", "new", "other", "gemini-4", "gemini")
+        self.verify("candidate", self.sha, *WRITER, "--verify-with", "new", "other", "gemini-4", "gemini")
         self.verify("gate", self.sha, success=False)
         self.assertEqual(json.loads(path.read_bytes())["results"], {})
         snapshot, = (self.directory / "history").glob("*/PROOF.json")
@@ -216,32 +215,32 @@ class VerificationTest(TicketFixture):
         self.record()
         self.git("commit", "-qm", "rebase", "--allow-empty")
         sha = self.git("rev-parse", "HEAD")
-        self.verify("candidate", sha, *WRITER, *CHECKER)
+        self.verify("candidate", sha, *WRITER, *INDEPENDENT)
         self.verify("gate", sha, success=False)
         self.sha = sha
         self.record()
         self.verify(*self.plan, "--required", "security")
         self.verify("gate", sha, success=False)
-        self.verify("candidate", sha, *WRITER, *CHECKER)
+        self.verify("candidate", sha, *WRITER, *INDEPENDENT)
         self.record()
-        self.update("--release", "main")
-        self.env["DSTACK_ATTEMPT"] = json.loads(self.update("--claim", "next", "--limit", "3"))["run"]["attempt"]
+        self.update("--release")
+        self.env["DSTACK_ATTEMPT"] = json.loads(self.update("--start", "--limit", "3"))["run"]["attempt"]
         self.verify(*self.plan)
-        self.verify("candidate", sha, *WRITER, *CHECKER)
+        self.verify("candidate", sha, *WRITER, *INDEPENDENT)
         self.verify("gate", sha, success=False)
         self.assertEqual(len(list((self.directory / "history").glob("*/PROOF.json"))), 3)
 
     def test_blind_inputs_submission_and_new_verdict(self):
-        receipt = self.execute("builder")
-        self.write_checks(f"{self.sha} {receipt} builder-secret", "FAIL previous-decision")
+        receipt = self.execute("build")
+        self.write_checks(f"{self.sha} {receipt} implementation-secret", "FAIL previous-decision")
         with self.table.open("a") as stream:
             stream.write("Private discussion\n")
         clean = self.verify("brief", self.sha)
         self.assertIn("reads the commit", clean)
-        for value in (receipt, "builder-secret", "previous-decision", "Private discussion"):
+        for value in (receipt, "implementation-secret", "previous-decision", "Private discussion"):
             self.assertNotIn(value, clean)
         self.submit({"C1": "PASS stale secret", "C2": "PASS stale build"}, success=False)
-        receipt = self.execute("checker")
+        receipt = self.execute("review")
         findings = {"C1": f"PASS {receipt} independent | observation", "C2": f"PASS {receipt} compiled"}
         self.submit(findings, thread="build", success=False)
         self.submit({"C1": "FAIL missing"}, success=False)
@@ -257,8 +256,8 @@ class VerificationTest(TicketFixture):
         self.verify("gate", self.sha, success=False)
 
     def test_delayed_pass_cannot_bind_to_a_new_execution(self):
-        old = self.execute("checker")
-        self.execute("checker")
+        old = self.execute("review")
+        self.execute("review")
         self.submit({key: f"PASS {old} stale" for key in ("C1", "C2")}, success=False)
 
     def test_incorrect_target_repository_and_old_base_are_rejected(self):
@@ -272,18 +271,18 @@ class VerificationTest(TicketFixture):
         self.verify("merged", self.sha, "--commit", self.base, "--number", "2",
                     pr={**pr, "state": "merged"}, success=False)
 
-    def test_disclosed_writer_blocks_old_proof_even_after_invalid_checker(self):
+    def test_disclosed_writer_blocks_old_proof_even_after_invalid_reviewer(self):
         self.record()
         old = (self.directory / "PROOF.json").read_bytes()
-        self.verify("candidate", self.sha, *WRITER, "--writer", "two", "proxy", "claude-sonnet", "x",
-                    *CHECKER, success=False)
+        self.verify("candidate", self.sha, *WRITER, "--changed-by", "two", "proxy", "claude-sonnet", "x",
+                    *INDEPENDENT, success=False)
         self.assertEqual((self.directory / "PROOF.json").read_bytes(), old)
         self.verify("gate", self.sha, success=False)
-        self.verify("candidate", self.sha, *WRITER, *CHECKER, success=False)
+        self.verify("candidate", self.sha, *WRITER, *INDEPENDENT, success=False)
 
     def test_merge_turn_required_and_behind_or_moved_or_unreadable_base_refused(self):
         self.verify(*self.plan, "--delivery", "merge")
-        self.verify("candidate", self.sha, "--base-sha", self.sha, *WRITER, *CHECKER, success=False)
+        self.verify("candidate", self.sha, "--base-sha", self.sha, *WRITER, *INDEPENDENT, success=False)
         self.prepare_merge()
         self.verify("gate", self.sha, "--publish")
         live = ("gate", self.sha, "--number", "2")
@@ -306,10 +305,10 @@ class VerificationTest(TicketFixture):
         self.verify("gate", self.sha, "--number", "2", pr=self.request(), success=False)
         self.verify(*self.plan, "--delivery", "review", "--close", success=False)
         self.verify(*self.plan, "--delivery", "review")
-        self.verify("candidate", self.sha, *WRITER, *CHECKER, success=False)
+        self.verify("candidate", self.sha, *WRITER, *INDEPENDENT, success=False)
         self.git("branch", "-M", "main")
         self.git("remote", "add", "origin", "git@github.com:team/demo.git")
-        self.verify("candidate", self.sha, "--base-sha", self.sha, *WRITER, *CHECKER)
+        self.verify("candidate", self.sha, "--base-sha", self.sha, *WRITER, *INDEPENDENT)
         self.record()
         self.verify("gate", self.sha, "--publish")
         self.verify("gate", self.sha, "--number", "2", pr=self.request(), success=False)
@@ -372,7 +371,72 @@ class VerificationTest(TicketFixture):
 
     def test_detached_runner_cleanup_failure_invalidates_receipt(self):
         self.record()
-        error = self.verify("run", self.sha, "--resource", "service", "--cleanup", "/bin/false",
-                            "builder", "build", "C2", "--", "true", success=False)
+        error = self.verify("run", self.sha, "--resource", "service", "--cleanup", "false",
+                            "build", "C2", "--", "true", success=False)
         self.assertIn("cleanup failed", error)
+        self.verify("gate", self.sha, success=False)
+
+    def test_independent_peers_share_the_task_without_a_designated_submitter(self):
+        other = ("--verify-with", "peer", "proxy", "gemini-4", "gemini")
+        self.verify("candidate", self.sha, *WRITER, *INDEPENDENT, *other)
+        receipt = self.execute("build")
+        self.write_checks(f"{self.sha} {receipt} ran fixture")
+        proof = json.loads((self.directory / "PROOF.json").read_text())
+        self.assertIn("implementation/C1", proof["results"])
+        self.assertNotIn("independent/C1", proof["results"])
+        findings = {key: f"PASS {receipt} self review" for key in ("C1", "C2")}
+        self.submit(findings, thread="review", success=False)
+        independent = self.execute("peer")
+        findings = {key: f"PASS {independent} checked" for key in ("C1", "C2")}
+        self.submit(findings, thread="build", success=False)
+        self.submit(findings, thread="other", success=False)
+        self.submit(findings, thread="review")
+        self.verify("candidate", self.sha, *WRITER, *other, *INDEPENDENT)
+        self.verify("gate", self.sha)
+
+    def test_failed_review_schedules_repair_then_fresh_verification(self):
+        self.record()
+        revision = json.loads(self.verify("brief", self.sha))["review_revision"]
+        findings = {"C1": "FAIL private defect", "C2": "QUESTION private question"}
+        answer = self.submit(findings, revision=revision)
+        event = json.loads(answer.split("READY ")[1])
+        self.assertEqual(event["task"], "resolve-" + revision)
+        self.assertNotIn("private", self.board.read_text())
+        self.assertIn(event["clientRequestId"], self.update("--status"))
+        self.submit(findings, revision=revision, success=False)
+        self.verify("gate", self.sha, success=False)
+        self.update(event["task"], "1", "new", "working", "Resolve findings")
+        self.git("commit", "-qm", "repair", "--allow-empty")
+        self.sha = self.git("rev-parse", "HEAD")
+        next_step = self.update(event["task"], "2", "new", "done", self.sha)
+        review = json.loads(next_step.split("READY ")[1])
+        self.assertEqual(review["task"], "recheck-" + revision)
+        self.update(review["task"], "1", "another", "working", "Independently verify")
+        self.verify("candidate", self.sha, *WRITER, "--changed-by", "new", "codex", "gpt-6", "gpt",
+                    *INDEPENDENT)
+        self.verify("gate", self.sha, success=False)
+        self.record()
+        self.verify("gate", self.sha)
+        self.update(review["task"], "2", "another", "done", "Fresh evidence recorded")
+        self.update("--release")
+
+    def test_follow_up_write_failure_cannot_leave_a_previous_pass_valid(self):
+        self.record()
+        revision = json.loads(self.verify("brief", self.sha))["review_revision"]
+        findings = {"C1": "FAIL newly found defect", "C2": "QUESTION clarify"}
+        self.board.write_text("Preserve this existing file\n")
+        error = self.submit(findings, revision=revision, success=False)
+        self.assertIn("Unrecognized WORK.md", error)
+        self.assertIn("FAIL newly found defect", self.table.read_text())
+        self.assertEqual(self.board.read_text(), "Preserve this existing file\n")
+        self.verify("gate", self.sha, success=False)
+        self.board.rename(self.directory / "preserved.md")
+        proof = (self.directory / "PROOF.json").read_bytes()
+        self.submit({**findings, "C1": "FAIL changed"}, revision=revision, success=False)
+        self.assertFalse(self.board.exists())
+        restored = self.submit(findings, revision=revision)
+        self.assertIn("READY ", restored)
+        self.assertIn("resolve-" + revision, restored)
+        self.assertIn("recheck-" + revision, self.board.read_text())
+        self.assertEqual((self.directory / "PROOF.json").read_bytes(), proof)
         self.verify("gate", self.sha, success=False)

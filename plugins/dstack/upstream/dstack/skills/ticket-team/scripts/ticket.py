@@ -10,6 +10,7 @@ import re
 import socket
 import tempfile
 from urllib.parse import urlsplit
+import uuid
 
 
 def host_id():
@@ -62,10 +63,19 @@ def read_json(path):
     return data
 
 
+def history_entry(directory):
+    history = directory / "history"
+    if history.is_symlink():
+        raise ValueError("Refusing a history symlink")
+    dest = history / uuid.uuid4().hex
+    dest.mkdir(parents=True, mode=0o700)
+    return dest
+
+
 @contextmanager
 def locked(issue, *, require_attempt=True):
     if os.environ.get("DSTACK_TICKET_HOST") != host_id():
-        raise ValueError("Run on the configured DSTACK_TICKET_HOST or relay to its orchestrator")
+        raise ValueError("Run or relay this operation on the configured DSTACK_TICKET_HOST")
     key = issue_key(issue)
     digest = hashlib.sha256(key.encode()).hexdigest()
     directory = Path.home() / ".t3" / "ticket-checks" / digest
@@ -76,11 +86,13 @@ def locked(issue, *, require_attempt=True):
         fcntl.flock(fd, fcntl.LOCK_EX)
         run = read_json(directory / "RUN.json")
         if run is not None and (run["issue"] != key or run["host"] != host_id()
-                                or not run["owner"] or not run["attempt"]
+                                or not run["attempt"]
                                 or type(run["limit"]) is not int or run["limit"] < 1):
-            raise ValueError("Inconsistent ticket ownership record")
+            raise ValueError("Inconsistent ticket attempt")
+        if require_attempt and run and "owner" in run:
+            raise ValueError("Finish and release this attempt with its original plugin version first")
         if require_attempt and (not run or run["attempt"] != os.environ.get("DSTACK_ATTEMPT")):
-            raise ValueError("Missing or stale ticket attempt. Reconcile with the orchestrator.")
+            raise ValueError("Missing or stale ticket attempt. Check --inspect and confirm the handoff.")
         yield directory, run
     finally:
         os.close(fd)

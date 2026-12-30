@@ -2,7 +2,7 @@
 
 Community mirror of MongoDB's query, schema, search, and Atlas skills, with upstream updates.
 
-Version 1.0.78. This bundle contains 9 namespaced skills.
+Version 1.0.79. This bundle contains 9 namespaced skills.
 
 Install in Claude Code with `claude plugin install mongodb --marketplace oDestroyeRo/skills`.
 

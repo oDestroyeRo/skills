@@ -1,43 +1,40 @@
 ---
 name: ticket-team
-description: Coordinate separate planner, builder and checker delegates from plan to merge when the user explicitly asks in a T3 Code chat to implement a specific GitHub or GitLab issue.
+description: Implement a specific GitHub or GitLab issue through the requested stopping point using shared task claims, peer follow-ups and independent verification. Start only on an explicit user request in a T3 Code chat.
 ---
 
 # Ticket team
 
-Use one main chat per ticket. The **orchestrator** owns the assignment through the user's stopping point. Respect local-only, no push, draft, review-only, no merge and keep-open limits. A queue turn or passing check grants no permissions. Never start a second ticket team from a delegate, an issue or a review.
+All participants follow the same loop. Work directly on an eligible task, including in the user’s chat. Choose collaborators as the work changes. Keep the user’s limits on every follow-up, including local-only, no push, draft, review-only, no merge and keep-open requests. A task, wake, queue position or passing check grants no permissions.
 
-| Role | Responsibility |
+## Start or resume
+
+- Start only from the user’s request. Never start a separate attempt from a delegate, issue, comment or review. Read the issue, comments, repository guidance, existing branches, requests and active work. Confirm the canonical issue URL. Resolve any competing effort with the user. From the main checkout use `t3_worktree_handoff` for the ticket branch.
+- Follow [coordination](references/coordination.md) to inspect the pinned host and start one shared attempt. Peers join the confirmed attempt. On every handoff or recovery check the attempt, current claims, contacts, checkout, SHA and any [queue position](references/scheduling.md). Preserve the board across turns and waits.
+
+## Follow the board
+
+| Status | Action |
 | --- | --- |
-| Orchestrator | Coordinate work, settle scope questions, verify identities, evidence and permissions, watch the MR and report progress |
-| Planner | Define acceptance criteria and verification stages before implementation |
-| Builder | Implement, test, integrate, commit, prepare the MR and repair failures. Push, publish, merge or close only on separate instructions |
-| Checker | Independently test the exact commit and submit one finding per local requirement before seeing builder evidence |
+| `open` | Claim a ready task at its current revision. Check scope, prerequisites, independence and capacity first. |
+| `working` | Do the work. Add discovered tasks with their dependencies. Share current technical facts. |
+| `waiting` | Record prerequisites or an external event and its notification path. Resume only after rechecking readiness. |
+| `done` | Record the result and handle follow-ups. Reopen work invalidated by new information. Require separate evidence for each check. |
 
-Delegate all three roles. Never take over a delegate's work. Only the builder and its authorized helpers edit project files. Only the builder integrates changes and commits. Keep one writer per worktree and one writer at a time for `CHECKS.md`. Freeze the ticket checkout during review.
+After **every** update handle `READY` by claiming the task or finding an eligible peer, and `WAKE` by resuming or notifying the waiting peer. Before yielding, check `work.py --status` for missed work. If the ticket is still short of its stopping point, add the missing next task. Never leave runnable work without a claim or an explicit blocker. With only external waits left, confirm the wake path and yield. Do not poll.
 
-## Start and delegate
+Any peer can split, claim, hand off or finish work. Keep dependent steps local. Bring in help for independent work that saves time or closes a coverage gap, within user and harness limits. Use a [task brief](references/coordination.md#share-a-claim) and verify the actual thread, provider, model and family, including failovers. Preserve capacity for independent verification. Keep one writer per worktree, isolate parallel edits and serialize changes to `CHECKS.md`. Retire with a handoff for unfinished claims.
 
-1. Read the issue, comments, repository guidance and existing branches, requests, boards and active threads. Resolve the canonical issue URL. Ask if someone else is actively working on it. In the main checkout use `t3_worktree_handoff` with a ticket branch and continue there.
-2. Read [coordination](references/coordination.md), [scheduling](references/scheduling.md) and [verification](references/verification.md). Claim the issue with `work.py` on the pinned host before launching delegates. Keep the same attempt through wakes and summaries. On recovery confirm the owner, attempt, active claims, role contacts, queue position, checkout and SHA. Never reset a board to resume.
-3. Check `orchestrator_capabilities` before the first `delegate_task`. Start each role at high effort when needed. Default to this chat's model for the builder and a different model for the planner. Reserve a different model family from every writer for the checker and its helpers. Verify the actual thread, provider, model and family for every contributor, including failovers. Provider changes alone do not establish independence.
-4. Claim each assignment first. Generate its brief with `work.py --brief` and add the ticket requirements, user limits, checkout, verified contacts, task and expected result. Reuse eligible role threads via `t3_thread_send`, with a fresh context for independent verification of each new candidate. If a clean context is unavailable, launch a fresh eligible checker and register the actual roster before collecting final evidence.
-5. Default to the three roles. Add a specialist only when its task is independent, expected to save time or close a coverage gap, and fits the remaining slots, time and cost. Reuse eligible helpers first. Keep cheap or dependent steps local to the assigned role. Preserve checker capacity. Give each helper a distinct claim, a short generated brief, a verified parent and no delivery rights. Use isolated worktrees for concurrent edits. Inherit history only when the helper needs it and may see all of it. Review the result, complete or release claims and retire unused helpers.
+## What must be true
 
-## Plan and build in parallel with other tickets
+These conditions apply to the requested scope. A single peer can cover several tasks. Use [verification and delivery](references/verification.md) for commands and [scheduling](references/scheduling.md) for shared resources, repository turns and CI failures.
 
-- The planner writes a testable requirement per local behavior, edge case and preservation check at the top of `CHECKS.md`. Separate hosted CI, post-merge verification and outstanding issue acceptance in the plan. Verify the target branch, trusted CI policy and user's delivery scope before building.
-- The builder implements and runs focused development checks. Use [host capacity](references/scheduling.md) for builds, services, browser tests and benchmarks. Do not reserve the final verification turn while investigating, waiting on dependencies or fixing known failures.
-- Coordinate via claims, dependency wakes and technical notes. Keep evidence, conclusions and suggested verdicts off shared coordination channels. A completed task never counts as a pass. Resolve technical questions with the responsible peer. Escalate scope changes and product decisions to the user.
+- **Requirements.** Before implementation record local behaviors, edge cases and preservation checks in `CHECKS.md`. Separate hosted CI, post-merge checks and remaining issue acceptance. Confirm target, trusted CI policy and delivery scope.
+- **Candidate.** Implement, integrate and run focused tests. For merge work, join the target queue when ready. At the front, recheck the live base and rebase if needed. Freeze the checkout. Register the exact commit, all contributors and the peers taking independent checks. Record detached execution evidence and prepare `MR.md` if applicable.
+- **Independent verification.** Use a fresh context outside all contributors’ model families by default. Read only the requirements brief, execution scope and redacted status until submitting one finding per check. Compare evidence afterward. A `FAIL` or `QUESTION` opens resolution and recheck tasks. Yield the turn during repairs. Preserve findings, explain corrections and never weaken a check to pass. A changed commit needs fresh evidence on both sides. After three unresolved rounds present both sides to the user.
+- **Publication.** Require the local gate. Stop for local-only work. Otherwise require `gate --publish` before pushing the verified commit and opening or updating the request. Link it in the user’s chat, verify the remote head and reconcile any unexpected change. Stop at a requested draft or review handoff.
+- **Hosted checks.** Only the user’s chat watches the request. Call `watch_pull_request` and end the turn when waiting, using `until: "merged"` for merge or `until: "checks"` for CI handoff. On wake recheck the live request and queue, then handle failures or feedback as tasks. Yield the queue on extended holds or substantial rework.
+- **Merge.** Claim a single delivery task. Require authorization, resolved feedback, approvals, repository rules and complete passing CI even without branch protection. Repeat the live gate immediately before merging with `expectedHeadSha`. Confirm the merged request, target history and reviewed tree with `verify.py merged`. Dispatch queue wakes and stop the watch.
+- **Closure.** Record planned checks against the merged commit. Verify acceptance separately. Keep issues open for pending rollout, release, companion work or live verification. Never deploy or access live systems without authorization. Close only within scope after `gate --close` and confirm the actual issue state.
 
-## Verify and deliver
-
-1. **Final candidate.** For merge assignments join the repository queue when ready. Only the first ready ticket starts final verification. Confirm the live target, rebase if required and collect the builder's full commit SHA and contributor list. Register the candidate and reviewer roster. Run final builder checks through the detached runner. Only the builder fills its evidence column and writes `MR.md`.
-2. **Independent review.** Supply the checker only the requirements-only brief, verified commit, scope and execution instructions. The checker and its helpers use redacted status and independent detached runs. The checker submits `PASS`, `FAIL` or `QUESTION` for every row with `verify.py submit` before opening builder evidence, discussion, shared notes or the MR draft. Only then compare evidence and discuss findings.
-3. **Resolve.** Route questions to the planner or builder. A question keeps the row open. Return defects to the builder, yield the queue during repairs, and repeat final verification on the new commit. Every changed SHA needs fresh evidence from both roles. Never skip, weaken or delete a check to get a pass. The planner can correct a wrong row with an explanation and renewed verification. Preserve earlier findings in history. After three unresolved rounds summarize both sides for the user.
-4. **Publish.** Require the local gate and stop here for local-only work. Otherwise require `gate --publish`. Instruct the builder to push only the verified commit, open or update the request with `MR.md`, and return its URL and remote head. Link the request here and check the head. An unexpected change requires reconciliation before any further write. Stop at a requested draft or review handoff.
-5. **CI and review.** Only the main chat watches the request. When waiting, call `watch_pull_request` and end the turn. Use `until: "merged"` for a merge assignment or `until: "checks"` for a CI handoff. On wake read the live request, recheck the queue and route findings to the builder. Assign common CI failures to one owner. Yield the turn on external holds or substantial rework. Rejoin when ready. Never merge with failed or missing required CI, even without branch protection.
-6. **Merge.** Verify approvals, review feedback, repository rules and a fresh live gate. Direct the builder to repeat the live gate immediately before merging with `expectedHeadSha`. Confirm the merged request, target history and reviewed tree with `verify.py merged` and dispatch queue wakes. Stop the watch when done.
-7. **After merge.** Record the planned main-pipeline and integrity checks on the merged commit. Verify issue acceptance separately. Preserve open issues for outstanding rollout, release, cross-repository or live verification work. Never deploy or access live systems without authorization. Only when closure is in scope and `gate --close` passes, direct the builder to close the issue if still open. Verify the actual issue state. Retire outstanding work, leave queue and failure claims, and release the attempt only at a final stopping point.
-
-Report material decisions, blockers and stage changes once. At handoff distinguish local, hosted, merged and live evidence. Include the tested and merged commits, open criteria and their next owner, elapsed time, repeated runs and failed rounds when known. Report cost and tokens only when measured.
+At the requested stopping point settle outstanding claims, leave the queue, hand off shared failures and release the attempt. Preserve the attempt for continuing work. Report material changes once in the user’s chat. Distinguish local, hosted, merged and live evidence, include relevant commits, outstanding criteria and next steps, and report elapsed time, retries, cost and tokens only when known.

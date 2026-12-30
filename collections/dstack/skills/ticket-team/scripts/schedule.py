@@ -39,7 +39,7 @@ def target(directory, run, base):
 
 
 def member(run):
-    return {k: run[k] for k in ("issue", "attempt", "owner")}
+    return {k: run[k] for k in ("issue", "attempt")}
 
 
 def require_turn(directory, run, base):

@@ -14,8 +14,9 @@ import xml.etree.ElementTree as ET
 
 sys.dont_write_bytecode = True
 import resources
+import work
 from schedule import require_turn, schedule
-from ticket import forge_ref, locked, read_json, write_atomic
+from ticket import forge_ref, history_entry, locked, read_json, write_atomic
 
 
 def require(condition, message):
@@ -26,17 +27,18 @@ def require(condition, message):
 def checks(path):
     require(not path.is_symlink(), "Refusing a CHECKS.md symlink")
     lines = path.read_text(encoding="utf-8").split("\n## Talk\n", 1)[0].strip().splitlines()
-    header = "| ID | Kind | What must be true | Builder evidence | Checker result |"
+    header = "| ID | Kind | What must be true | Implementation evidence | Independent result |"
     require(len(lines) >= 3 and lines[0] == header and lines[1] == "| --- | --- | --- | --- | --- |",
             "Expected the CHECKS.md table and at least one check")
     rows = {}
     for line in lines[2:]:
         fields = [field.strip() for field in line.split("|")]
         require(len(fields) == 7 and not fields[0] and not fields[-1], "Malformed check row")
-        key, kind, requirement, builder, checker = fields[1:-1]
+        key, kind, requirement, implementation, independent_result = fields[1:-1]
         require(re.fullmatch(r"[\w.-]+", key) and key not in rows and requirement
                 and kind in ("test", "command", "inspect"), f"Invalid or duplicate check {key}")
-        rows[key] = dict(kind=kind, requirement=requirement, builder=builder, checker=checker)
+        rows[key] = dict(kind=kind, requirement=requirement,
+                         implementation=implementation, independent=independent_result)
     return rows
 
 
@@ -53,15 +55,15 @@ def member(values):
     return dict(thread=thread, provider=provider, model=model, family=family.casefold())
 
 
-def independent(writers, checkers, exception):
-    require(writers and checkers, "Record every writer and checker, including helpers")
-    for checker in checkers:
+def independent(writers, reviewers, exception):
+    require(writers and reviewers, "Record all contributors and independent verification participants")
+    for reviewer in reviewers:
         for writer in writers:
-            require(checker["thread"] != writer["thread"] and
-                    checker["model"].casefold().split("/")[-1] != writer["model"].casefold().split("/")[-1],
+            require(reviewer["thread"] != writer["thread"] and
+                    reviewer["model"].casefold().split("/")[-1] != writer["model"].casefold().split("/")[-1],
                     "A writer's thread or model cannot check the candidate")
-            require(checker["family"] != writer["family"] or exception.strip(),
-                    "Choose a checker outside every writer's model family")
+            require(reviewer["family"] != writer["family"] or exception.strip(),
+                    "Choose a reviewer outside every writer's model family")
 
 
 def git(*args, cwd=None):
@@ -115,32 +117,35 @@ def execute(args, test):
 
 
 def gate(proof, rows):
-    require(proof.get("submissions"), "Submit independent checker findings first")
+    require(proof.get("submissions"), "Submit independent findings first")
     verdicts = proof["submissions"][-1]["verdicts"]
-    require({k: row["checker"] for k, row in rows.items()} == verdicts,
-            "Checker verdicts differ from the submitted review")
+    require({k: row["independent"] for k, row in rows.items()} == verdicts,
+            "Independent verdicts differ from the submitted review")
     for key, row in rows.items():
-        for role, roster in (("builder", "writers"), ("checker", "checkers")):
-            result = proof["results"].get(role + "/" + key)
+        for column, roster in (("implementation", "writers"), ("independent", "reviewers")):
+            result = proof["results"].get(column + "/" + key)
             require(result and result.get("sha") == proof["sha"] and result.get("exit") == 0 and
                     result.get("command") and result.get("receipt") and
                     result.get("thread") in [m["thread"] for m in proof[roster]] and
                     (row["kind"] != "test" or (result.get("passed") or 0) > 0),
-                    f"Missing successful {role} execution for {key}")
-            prefix = (["PASS"] if role == "checker" else []) + [proof["sha"], result["receipt"]]
-            fields = row[role].split()
+                    f"Missing successful {column} execution for {key}")
+            prefix = (["PASS"] if column == "independent" else []) + [proof["sha"], result["receipt"]]
+            fields = row[column].split()
             require(fields[:len(prefix)] == prefix and len(fields) > len(prefix),
-                    f"Missing or outdated {role} verdict or evidence for {key}")
+                    f"Missing or outdated {column} verdict or evidence for {key}")
 
 
 def record_execution(proof, args, result, receipt, resume):
-    roster = proof["writers" if args.role == "builder" else "checkers"]
-    require(any(m["thread"] == args.thread for m in roster), "Unregistered verification thread")
+    if any(m["thread"] == args.thread for m in proof["writers"]):
+        column = "implementation"
+    else:
+        require(any(m["thread"] == args.thread for m in proof["reviewers"]), "Unregistered verification thread")
+        column = "independent"
     ids = args.ids.split(",")
     require(set(ids) <= proof["plan"].keys() and len(set(ids)) == len(ids), "Unknown or duplicate check ID")
     # Invalidate previous passes before executing. A late completion cannot overwrite a retry.
     for key in ids:
-        slot = args.role + "/" + key
+        slot = column + "/" + key
         if result is None and not resume:
             proof.pop("authorization", None)
             proof["results"][slot] = {"running": receipt}
@@ -191,10 +196,7 @@ def save(path, data):
 
 def replace_round(path, previous, replacement):
     if previous:
-        history = path.parent / "history"
-        require(not history.is_symlink(), "Refusing a history symlink")
-        dest = history / uuid.uuid4().hex
-        dest.mkdir(parents=True, mode=0o700)
+        dest = history_entry(path.parent)
         save(dest / path.name, previous)
         for name in ("CHECKS.md", "MR.md"):
             source = path.parent / name
@@ -263,15 +265,15 @@ def contains(ancestor, commit):
 
 def register(path, proof, args):
     require(not proof.get("merged"), "This candidate has already merged")
-    writers = contributors(path, proof, [member(v) for v in args.writer])
-    reviewers = [member(v) for v in args.checker]
+    writers = contributors(path, proof, [member(v) for v in args.changed_by])
+    reviewers = [member(v) for v in args.verify_with]
     require(len({r["thread"] for r in reviewers}) == len(reviewers), "Duplicate reviewer thread")
     independent(writers, reviewers, args.same_family_reason)
-    reviewers[1:] = sorted(reviewers[1:], key=lambda r: r["thread"])
+    reviewers.sort(key=lambda r: r["thread"])
     if proof["delivery"] == "local" and args.base_sha:
         contains(args.base_sha, args.sha)
     values = dict(sha=args.sha, base_sha=args.base_sha, writers=writers,
-                  checkers=reviewers, exception=args.same_family_reason)
+                  reviewers=reviewers, exception=args.same_family_reason)
     if all(proof.get(k) == v for k, v in values.items()):
         return
     updated = {k: v for k, v in proof.items() if k not in ("submissions", "authorization")}
@@ -285,9 +287,9 @@ def review_revision(proof):
     return proof["round"] + "-" + str(len(proof.get("submissions", [])))
 
 
-def submit(path, proof, rows, args):
-    require(args.revision == review_revision(proof), "Stale review. Read the current brief.")
-    require(args.thread == proof["checkers"][0]["thread"], "Only the lead checker submits findings")
+def submit(path, proof, rows, args, run):
+    require(any(m["thread"] == args.thread for m in proof["reviewers"]),
+            "Findings must come from a registered independent verification thread")
     require(isinstance(args.findings, dict) and args.findings.keys() == rows.keys(),
             "Submit one independent finding per requirement")
     verdicts = {}
@@ -298,22 +300,32 @@ def submit(path, proof, rows, args):
         decision, finding = entry.split(maxsplit=1)
         require(decision in ("PASS", "FAIL", "QUESTION"), f"Bad verdict for {key}")
         if decision == "PASS":
-            result = proof["results"].get("checker/" + key, {})
+            result = proof["results"].get("independent/" + key, {})
             receipt, _, finding = finding.partition(" ")
             require(result.get("sha") == args.sha and result.get("receipt") == receipt and
-                    result.get("exit") == 0 and finding.strip(), f"Missing checker receipt or finding for {key}")
+                    result.get("exit") == 0 and finding.strip(), f"Missing independent receipt or finding for {key}")
             decision += " " + args.sha + " " + receipt
         verdicts[key] = decision + " " + finding.strip().replace("|", "&#124;")
     record = dict(thread=args.thread, revision=args.revision, verdicts=verdicts)
-    proof.setdefault("submissions", []).append(record)
-    proof.pop("authorization", None)
-    save(path, proof)
-    # The checker never needs to open the evidence table before recording a verdict.
-    table = path.parent / "CHECKS.md"
-    lines = table.read_text(encoding="utf-8").split("\n")
-    for index, key in enumerate(rows, start=2):
-        lines[index] = lines[index].rsplit("|", 2)[0] + "| " + verdicts[key] + " |"
-    write_atomic(table, "\n".join(lines))
+    unresolved = any(not verdict.startswith("PASS ") for verdict in verdicts.values())
+    if args.revision == review_revision(proof):
+        proof.setdefault("submissions", []).append(record)
+        proof.pop("authorization", None)
+        save(path, proof)
+    else:
+        # A retry may only restore a missing handoff for the last recorded review.
+        # The board rejects duplicate task IDs, including already claimed work.
+        require(unresolved and proof.get("submissions", [])[-1:] == [record],
+                "Stale review. Read the current brief.")
+    # Independent verification never requires opening the evidence table before submission.
+    if any(rows[key]["independent"] != verdict for key, verdict in verdicts.items()):
+        table = path.parent / "CHECKS.md"
+        lines = table.read_text(encoding="utf-8").split("\n")
+        for index, key in enumerate(rows, start=2):
+            lines[index] = lines[index].rsplit("|", 2)[0] + "| " + verdicts[key] + " |"
+        write_atomic(table, "\n".join(lines))
+    if unresolved:
+        work.queue_resolution(path.parent / "WORK.md", run, args.sha, args.revision)
 
 
 def remote_tip(proof):
@@ -423,12 +435,12 @@ def update(args, result=None, receipt=None, resume=False):
             return
         require(proof.get("sha") == args.sha, "Record the current candidate and roster first")
         require(contributors(path, proof) == proof["writers"], "Register all disclosed writers first")
-        independent(proof["writers"], proof["checkers"], proof["exception"])
+        independent(proof["writers"], proof["reviewers"], proof["exception"])
         if args.action == "brief":
             print(json.dumps(dict(sha=args.sha, base=proof["base"], base_sha=proof["base_sha"],
                                   review_revision=review_revision(proof), requirements=plan), indent=2))
         elif args.action == "submit":
-            submit(path, proof, rows, args)
+            submit(path, proof, rows, args, run)
         elif args.action == "run":
             record_execution(proof, args, result, receipt, resume)
             if not resume:
@@ -479,7 +491,7 @@ def main():
     stage.add_argument("--publish", action="store_true")
     stage.add_argument("--post", action="store_true")
     stage.add_argument("--close", action="store_true")
-    gate_parser.add_argument("--authorize", action="store_true", help="Record builder's final preflight")
+    gate_parser.add_argument("--authorize", action="store_true", help="Record the final merge preflight")
     merge = actions.add_parser("merged")
     merge.add_argument("--number", type=int, required=True)
     merge.add_argument("--commit", required=True)
@@ -494,18 +506,17 @@ def main():
     confirm_parser.add_argument("note")
     review.add_argument("thread")
     review.add_argument("revision")
-    for flag in ("--writer", "--checker"):
+    for flag in ("--changed-by", "--verify-with"):
         candidate.add_argument(flag, nargs=4, metavar=("THREAD", "PROVIDER", "MODEL", "FAMILY"),
                                action="append", required=True)
     candidate.add_argument("--same-family-reason", default="", help="Explicitly authorized exception")
     resources.options(run)
-    run.add_argument("role", choices=["builder", "checker"])
     run.add_argument("thread")
     run.add_argument("ids", help="Comma-separated check IDs")
     run.add_argument("command", nargs=argparse.REMAINDER)
     args = parser.parse_args()
     try:
-        # Hooks and launchers can export the builder's index or worktree into every child.
+        # Hooks and launchers can export an unrelated index or worktree into a detached run.
         for key in git("rev-parse", "--local-env-vars").splitlines():
             os.environ.pop(key, None)
         os.environ["GIT_NO_REPLACE_OBJECTS"] = "1"
@@ -528,7 +539,7 @@ def main():
             update(args, receipt=receipt, resume=True)
             result = execute(args, test)
         update(args, result, receipt)
-        print(f"{args.role} {args.ids} {args.sha} {receipt}")
+        print(f"{args.thread} {args.ids} {args.sha} {receipt}")
     except (ValueError, KeyError, TypeError, AttributeError, OSError, subprocess.SubprocessError, ET.ParseError) as error:
         parser.exit(1, f"verify.py: {error}\n")
 

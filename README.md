@@ -8,7 +8,7 @@ Upstream files stay together with their references, scripts, agent prompts, and 
 
 The native marketplace includes **mattpocock**, **pstack**, **tstack**, **dstack**, **cc**, **mongodb**, **google**, and **postgres**. Each plugin lives in its own `plugins/<name>/` folder. Install the collections you want using the [native installation guide](docs/native-install.md). It covers Claude Code, Codex, Cursor, Pi, OpenCode v2, Antigravity, DeepSeek Harness, and T3 Code. The [publishing guide](docs/native-publishing.md) covers versions, validation, and separate release artifacts.
 
-**dstack** includes [ticket-team](collections/dstack/skills/ticket-team/SKILL.md) for T3 Code. When you explicitly ask to implement a specific GitHub or GitLab issue, the main chat coordinates a planner, builder, and independent checker. Use `dstack:ticket-team` with native plugins or `dstack-ticket-team` with folder installs. See the [T3 requirements](docs/harnesses.md#dstack-workflows) for delegation and delivery permissions.
+**dstack** includes [ticket-team](collections/dstack/skills/ticket-team/SKILL.md) for T3 Code. When you explicitly ask to implement a specific GitHub or GitLab issue, peers claim tasks from a shared board, follow up as dependencies clear and verify changes independently. Use `dstack:ticket-team` with native plugins or `dstack-ticket-team` with folder installs. See the [T3 requirements](docs/harnesses.md#dstack-workflows) for delegation and delivery permissions.
 
 Use the folder installer below to link plugin skills from one checkout across harnesses:
 

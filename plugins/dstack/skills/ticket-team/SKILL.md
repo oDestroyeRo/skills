@@ -1,6 +1,6 @@
 ---
 name: ticket-team
-description: Coordinate separate planner, builder and checker delegates from plan to merge when the user explicitly asks in a T3 Code chat to implement a specific GitHub or GitLab issue.
+description: Implement a specific GitHub or GitLab issue through the requested stopping point using shared task claims, peer follow-ups and independent verification. Start only on an explicit user request in a T3 Code chat.
 ---
 
 Resolve this entry point to its real path before following its links.
