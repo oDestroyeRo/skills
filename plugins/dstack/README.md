@@ -2,7 +2,7 @@
 
 T3 Code workflows for planning, implementing, and independently verifying GitHub and GitLab issues.
 
-Version 1.0.75. This bundle contains 1 namespaced skill.
+Version 1.0.76. This bundle contains 1 namespaced skill.
 
 Install in Claude Code with `claude plugin install dstack --marketplace oDestroyeRo/skills`.
 

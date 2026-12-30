@@ -1,0 +1,81 @@
+import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { runInNewContext } from "node:vm";
+
+const scripts = new URL("../collections/dstack/skills/ticket-team/scripts/", import.meta.url);
+const work = fileURLToPath(new URL("work.py", scripts));
+const verify = fileURLToPath(new URL("verify.py", scripts));
+const source = await readFile(new URL("merge.js", scripts), "utf8");
+const mergeVerified = runInNewContext(source + "\nmergeVerified");
+
+test("T3 merge requires live evidence from the detached runner and the full MR checks", async t => {
+  const cwd = await mkdtemp(join(tmpdir(), "ticket merge's fixture-"));
+  t.after(() => rm(cwd, { recursive: true, force: true }));
+  const env = { ...process.env, HOME: cwd, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
+  delete env.NODE_TEST_CONTEXT; // The fixture launches its own Node test runner.
+  const run = (...args) => execFileSync(args[0], args.slice(1), { cwd, env, encoding: "utf8" }).trim();
+  const repository = "team/sub/demo";
+  const ticket = "https://gitlab.example/" + repository + "/-/issues/3";
+  const host = env.DSTACK_TICKET_HOST = run("python3", work, "--host-id");
+  const claim = JSON.parse(run("python3", work, ticket, "--claim", "root", "--limit", "2"));
+  const attempt = env.DSTACK_ATTEMPT = claim.run.attempt;
+  const table = join(claim.directory, "CHECKS.md");
+  const write = (builder, checker) => writeFile(table,
+    "| ID | Kind | What must be true | Builder evidence | Checker result |\n" +
+    "| --- | --- | --- | --- | --- |\n| A | test | committed code passes | " + builder + " | " + checker + " |\n");
+  await write("", "");
+  run("git", "init", "-q");
+  await writeFile(join(cwd, "test.mjs"), 'import { test } from "node:test"; test("committed", () => {});');
+  run("git", "add", "test.mjs");
+  run("git", "-c", "user.name=fixture", "-c", "user.email=fixture@example.invalid", "commit", "-qm", "test");
+  const sha = run("git", "rev-parse", "HEAD");
+  const check = (...args) => run("python3", verify, ticket, ...args);
+  check("plan", "--base", "main", "--policy", "branch rules", "--required", "unit");
+  check("candidate", sha, "--writer", "a", "provider1", "gpt-6", "gpt",
+    "--checker", "b", "provider2", "gemini-4", "gemini");
+  const receipt = (role, thread) => check("run", sha, role, thread, "A", "--", process.execPath, "--test",
+    "--test-reporter=junit", "--test-reporter-destination={junit}", "test.mjs").split(" ").at(-1);
+  await write(sha + " " + receipt("builder", "a") + " node", "PASS " + sha + " " + receipt("checker", "b") + " node");
+  const input = { verify, ticket, host, attempt, repository, number: 4, sha, method: "squash" };
+  const pr = {
+    repository, number: 4, url: "https://gitlab.example/" + repository + "/-/merge_requests/4",
+    headSha: sha, baseBranch: "main", state: "open", mergeability: "mergeable", isDraft: false,
+    checks: { pending: 0, failed: [], passed: 1 }, unresolvedThreads: 0,
+    checkRuns: [{ name: "unit", status: "success", description: "it's ready" }],
+  };
+  const merges = [];
+  let first = pr;
+  let page = pr;
+  const tools = {
+    exec_command: ({ cmd }) => {
+      const { status, stdout, stderr } = spawnSync("sh", ["-c", cmd], { env: { HOME: cwd, PATH: env.PATH }, cwd, encoding: "utf8" });
+      return { exit_code: status, output: stdout + stderr };
+    },
+    mcp__t3_code__pull_request_read: ({ cursor }) => ({
+      structuredContent: cursor === "all" ? page : { ...first, passedAndSkippedRunsCursor: "all", checkRuns: [] },
+    }),
+    mcp__t3_code__pull_request_merge: args => merges.push(args),
+  };
+  assert.equal((await mergeVerified(tools, input)).expectedHeadSha, sha);
+  const deliver = () => mergeVerified(tools, { ...input, merge: true });
+  first = { ...pr, baseBranch: "release" };
+  await assert.rejects(deliver, /target changed/);
+  first = pr;
+  for (const change of [{ headSha: "new" }, { repository: "wrong" }, { unresolvedThreads: 1 },
+    { passedAndSkippedRunsCursor: "again" }, { checkRuns: [{ name: "different", status: "success" }] }]) {
+    page = { ...pr, ...change };
+    await assert.rejects(deliver);
+  }
+  page = pr;
+  assert.equal(merges.length, 0);
+  await deliver();
+  assert.deepEqual({ ...merges[0] }, { repository, number: 4, expectedHeadSha: sha, method: "squash" });
+  run("python3", work, ticket, "--release", "root");
+  await assert.rejects(deliver, /stale ticket attempt/);
+  assert.equal(merges.length, 1);
+});

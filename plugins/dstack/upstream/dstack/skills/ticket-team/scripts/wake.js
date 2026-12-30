@@ -1,17 +1,23 @@
 // Run in a T3 functions.exec cell. Contacts come from verified ticket delegates.
-async function updateAndWake(tools, cmd, contacts) {
+async function updateAndWake(tools, cmd, contacts, attempt) {
   const result = await tools.exec_command({ cmd });
   const deliveries = [];
   if (result.exit_code !== 0) return { result, deliveries };
   for (const line of result.output.split("\n")) {
-    if (!line.startsWith("WAKE {")) continue;
-    const event = JSON.parse(line.slice(5));
-    const contact = contacts.get(event.owner);
-    const record = { event, delivery: "relay" };
+    if (!line.startsWith("WAKE ")) continue;
+    const record = { delivery: "relay" };
     deliveries.push(record);
-    if (!contact?.threadId || !contact.brief) continue;
-    const { threadId, environmentId, brief } = contact;
     try {
+      const event = JSON.parse(line.slice(5));
+      if (!attempt || event?.attempt !== attempt || !Number.isSafeInteger(event.revision) ||
+          event.revision < 1 || ![event.owner, event.task, event.clientRequestId].every(
+            value => typeof value === "string" && value.trim())) {
+        throw new Error("Invalid or stale wake. Recover from --status.");
+      }
+      record.event = event;
+      const contact = contacts.get(event.owner);
+      if (!contact?.threadId || !contact.brief) continue;
+      const { threadId, environmentId, brief } = contact;
       const info = await tools.mcp__t3_code__t3_thread_read({
         threadId, environmentId, limit: 1, maxCharsPerItem: 1,
       });
@@ -29,12 +35,13 @@ async function updateAndWake(tools, cmd, contacts) {
         message: brief + "\nA dependency is ready. Check --status and your current claims, scope and SHA. " +
           "Resume only if still ready and within budget. Ignore stale or duplicate wakes.",
       });
-      if (!sent.isError && sent.structuredContent?.threadId === threadId) {
+      if (!sent.isError && sent.structuredContent?.threadId === threadId &&
+          ["started", "queued", "steered", "restarted"].includes(sent.structuredContent.delivery)) {
         record.delivery = sent.structuredContent.delivery;
         record.taskId = sent.structuredContent.taskId;
       }
     } catch (error) {
-      record.error = String(error);
+      record.error = error instanceof SyntaxError ? "Malformed wake. Recover from --status." : String(error);
     }
   }
   return { result, deliveries };

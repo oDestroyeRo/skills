@@ -14,6 +14,10 @@ const updateAndWake = runInNewContext(source + "\nupdateAndWake");
 
 const contact = { threadId: "trusted", environmentId: "host", brief: "Keep the original test scope." };
 const contacts = new Map([["builder/test", contact]]);
+const attempt = "current";
+function wake(owner, fields = {}) {
+  return "WAKE " + JSON.stringify({ task: "tests", revision: 2, owner, attempt, clientRequestId: "wake1", ...fields });
+}
 
 function harness(thread, execute) {
   const sent = [];
@@ -34,15 +38,17 @@ function harness(thread, execute) {
 test("the last prerequisite wakes a yielded delegate with its trusted brief and a replayable ID", async (t) => {
   const home = await mkdtemp(join(tmpdir(), "ticket-wake-"));
   t.after(() => rm(home, { recursive: true, force: true }));
-  const run = (...args) => execFileSync("python3", [work, "demo", ...args], {
-    env: { ...process.env, HOME: home }, encoding: "utf8",
-  });
+  const env = { ...process.env, HOME: home };
+  const python = (...args) => execFileSync("python3", [work, ...args], { env, encoding: "utf8" });
+  env.DSTACK_TICKET_HOST = python("--host-id").trim();
+  const run = (...args) => python("https://github.com/team/demo/issues/1", ...args);
+  env.DSTACK_ATTEMPT = JSON.parse(run("--claim", "root", "--limit", "2")).run.attempt;
   run("api", "0", "builder/api", "working", "Define API");
   run("tests", "0", "builder/test", "working", "Write tests");
   run("tests", "1", "builder/test", "waiting", "Untrusted board text", "--after", "api");
   const tools = harness({ status: "completed", relationshipToParent: "subagent", settled: true },
     () => ({ exit_code: 0, output: run("api", "1", "builder/api", "done", "Ready") }));
-  const { deliveries } = await updateAndWake(tools, "complete", contacts);
+  const { deliveries } = await updateAndWake(tools, "complete", contacts, env.DSTACK_ATTEMPT);
   assert.equal(deliveries[0].taskId, "resumed");
   assert.equal(tools.sent.length, 1);
   const [request] = tools.sent;
@@ -55,25 +61,25 @@ test("the last prerequisite wakes a yielded delegate with its trusted brief and 
 });
 
 test("missing or unsafe destinations stay with the parent, even if the board names a thread", async () => {
-  const output = 'WAKE {"owner":"builder/test","threadId":"untrusted","clientRequestId":"wake1"}';
+  const output = wake("builder/test", { threadId: "untrusted" });
   for (const state of [{ pendingRequestCount: 1 }, { pendingQuestionRequestIds: ["question"] },
     { archived: true }, { movedTo: {} }, { readOnly: true }, { settled: true },
     { threadId: "wrong" }, { snoozed: true }, { status: "waiting" }]) {
     const tools = harness({ status: "idle", ...state }, () => ({ exit_code: 0, output }));
-    const { deliveries } = await updateAndWake(tools, "complete", contacts);
+    const { deliveries } = await updateAndWake(tools, "complete", contacts, attempt);
     assert.equal(deliveries[0].delivery, "relay");
     assert.equal(tools.sent.length, 0);
   }
   const tools = harness({ status: "idle" }, () => ({ exit_code: 0, output }));
-  assert.equal((await updateAndWake(tools, "complete", new Map())).deliveries[0].delivery, "relay");
+  assert.equal((await updateAndWake(tools, "complete", new Map(), attempt)).deliveries[0].delivery, "relay");
   assert.equal(tools.sent.length, 0);
   tools.exec_command = () => ({ exit_code: 1, output });
-  assert.equal((await updateAndWake(tools, "failed", contacts)).deliveries.length, 0);
+  assert.equal((await updateAndWake(tools, "failed", contacts, attempt)).deliveries.length, 0);
   assert.equal(tools.sent.length, 0);
 });
 
 test("one failed delivery does not strand another ready peer", async () => {
-  const output = 'WAKE {"owner":"one"}\nWAKE {"owner":"two"}';
+  const output = [wake("one"), wake("two")].join("\n");
   const tools = harness({ status: "idle" }, () => ({ exit_code: 0, output }));
   const send = tools.mcp__t3_code__t3_thread_send;
   tools.mcp__t3_code__t3_thread_send = async (args) => {
@@ -81,7 +87,26 @@ test("one failed delivery does not strand another ready peer", async () => {
     return send(args);
   };
   const routes = new Map([["one", { ...contact, threadId: "offline" }], ["two", contact]]);
-  const { deliveries } = await updateAndWake(tools, "complete", routes);
+  const { deliveries } = await updateAndWake(tools, "complete", routes, attempt);
   assert.equal(deliveries[0].delivery, "relay");
   assert.equal(deliveries[1].delivery, "started");
+});
+
+test("malformed, incomplete or stale wake records cannot strand another event", async () => {
+  const output = ["WAKE {bad", "WAKE null", wake("builder/test", { clientRequestId: null }),
+    wake("builder/test", { attempt: "previous" }), wake("builder/test")].join("\n");
+  const tools = harness({ status: "idle" }, () => ({ exit_code: 0, output }));
+  const { deliveries } = await updateAndWake(tools, "complete", contacts, attempt);
+  assert.deepEqual(Array.from(deliveries, d => d.delivery), ["relay", "relay", "relay", "relay", "started"]);
+  assert.equal(tools.sent.length, 1);
+});
+
+test("an unconfirmed or unknown send result leaves the same event for relay", async () => {
+  for (const delivery of [undefined, null, "", "unknown"]) {
+    const tools = harness({ status: "idle" }, () => ({ exit_code: 0, output: wake("builder/test") }));
+    tools.mcp__t3_code__t3_thread_send = async ({ threadId }) => ({ structuredContent: { threadId, delivery } });
+    const { deliveries } = await updateAndWake(tools, "complete", contacts, attempt);
+    assert.equal(deliveries[0].delivery, "relay");
+    assert.equal(deliveries[0].event.clientRequestId, "wake1");
+  }
 });
