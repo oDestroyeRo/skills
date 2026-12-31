@@ -33,13 +33,19 @@ test("T3 merge requires live evidence from the detached runner and the full MR c
   env.GIT_SSH_VARIANT = "ssh";
   env.GIT_SSH_COMMAND = "sh -c 'exec git-upload-pack .'";
   run("git", "remote", "add", "origin", "git@gitlab.example:" + repository + ".git");
+  const commit = message => run("git", "-c", "user.name=fixture", "-c", "user.email=fixture@example.invalid",
+    "commit", "-qm", message, "--allow-empty");
+  commit("base");
+  const base = run("git", "rev-parse", "HEAD");
+  run("git", "checkout", "-qb", "feature");
   await writeFile(join(cwd, "test.mjs"), 'import { test } from "node:test"; test("committed", () => {});');
   run("git", "add", "test.mjs");
-  run("git", "-c", "user.name=fixture", "-c", "user.email=fixture@example.invalid", "commit", "-qm", "test");
+  commit("test");
   const sha = run("git", "rev-parse", "HEAD");
   const check = (...args) => run("python3", verify, ticket, ...args);
-  check("plan", "--base", "main", "--delivery", "merge", "--policy", "branch rules", "--required", "unit");
-  check("candidate", sha, "--base-sha", sha, "--changed-by", "a", "provider1", "gpt-6", "gpt",
+  check("plan", "--base", "main", "--delivery", "merge", "--policy", "branch rules", "--required", "unit",
+    "--related", "test.mjs");
+  check("candidate", sha, "--base-sha", base, "--changed-by", "a", "provider1", "gpt-6", "gpt",
     "--verify-with", "b", "provider2", "gemini-4", "gemini");
   const receipt = thread => check("run", sha, thread, "A", "--", process.execPath, "--test",
     "--test-reporter=junit", "--test-reporter-destination={junit}", "test.mjs").split(" ").at(-1);
@@ -78,8 +84,13 @@ test("T3 merge requires live evidence from the detached runner and the full MR c
     page = { ...pr, ...change };
     await assert.rejects(deliver);
   }
-  page = pr;
   assert.equal(merges.length, 0);
+  run("git", "checkout", "-q", "main");
+  await writeFile(join(cwd, "notes.md"), "Unrelated change");
+  run("git", "add", "notes.md");
+  commit("unrelated");
+  run("git", "checkout", "-q", "feature");
+  first = page = { ...pr, baseSha: run("git", "rev-parse", "main"), behindBy: 1 };
   await deliver();
   assert.deepEqual({ ...merges[0] }, { repository, number: 4, expectedHeadSha: sha, method: "squash" });
   run("python3", work, ticket, "--release");

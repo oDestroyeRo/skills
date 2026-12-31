@@ -115,6 +115,11 @@ def execute(args, test):
         return dict(sha=sha, command=argv, exit=code, passed=passed_tests(report) if test else None)
 
 
+def applies_to(result, sha):
+    # A reused receipt still names the commit that actually ran.
+    return result.get("valid_for", result.get("sha")) == sha
+
+
 def gate(proof, rows):
     require(proof.get("submissions"), "Submit independent findings first")
     verdicts = proof["submissions"][-1]["verdicts"]
@@ -123,12 +128,12 @@ def gate(proof, rows):
     for key, row in rows.items():
         for column, roster in (("implementation", "writers"), ("independent", "reviewers")):
             result = proof["results"].get(column + "/" + key)
-            require(result and result.get("sha") == proof["sha"] and result.get("exit") == 0 and
+            require(result and applies_to(result, proof["sha"]) and result.get("exit") == 0 and
                     result.get("command") and result.get("receipt") and
                     result.get("thread") in [m["thread"] for m in proof[roster]] and
                     (row["kind"] != "test" or (result.get("passed") or 0) > 0),
                     f"Missing successful {column} execution for {key}")
-            prefix = (["PASS"] if column == "independent" else []) + [proof["sha"], result["receipt"]]
+            prefix = (["PASS"] if column == "independent" else []) + [result["sha"], result["receipt"]]
             fields = row[column].split()
             require(fields[:len(prefix)] == prefix and len(fields) > len(prefix),
                     f"Missing or outdated {column} verdict or evidence for {key}")
@@ -163,10 +168,8 @@ def merge_target(pr, number, run, proof):
             pr["baseBranch"] == proof["base"] and pr["headSha"] == sha,
             "Wrong repository, request, base or head")
     require(pr["state"] == "open" and pr["isDraft"] is False, "Expected an open, non-draft request")
-    behind = pr.get("behindBy")
-    require(behind is None or (type(behind) is int and behind >= 0), "Invalid target distance")
-    require(pr["mergeability"] != "conflicting" and not behind,
-            "Candidate is behind or conflicting. Integrate the live target, resolve conflicts and verify again.")
+    require(pr["mergeability"] != "conflicting",
+            "Integrate the live target, resolve conflicts and verify again.")
     require(pr["mergeability"] == "mergeable" and
             pr["unresolvedThreads"] == 0 and not pr.get("unresolvedThreadsTruncated"),
             "Request is not ready or review threads are unresolved or incomplete")
@@ -217,6 +220,17 @@ def criteria(entries):
     return result
 
 
+def related_paths(paths):
+    roots = set()
+    for path in paths:
+        path = path.removesuffix("/")
+        require(all(part not in ("", ".", "..") for part in path.split("/")) and
+                not any(c in path for c in "\\*?[]:\n\r") and path == path.strip(),
+                "Use literal repository-relative files or directories for --related")
+        roots.add(path)
+    return sorted(roots)
+
+
 def plan_round(path, run, rows, old, previous, args):
     required = sorted(set(args.required))
     require(bool(args.policy.strip()) == bool(required) and all(s.strip() for s in required),
@@ -225,7 +239,8 @@ def plan_round(path, run, rows, old, previous, args):
     require(re.fullmatch(r"[\w][\w.-]*", args.remote), "Use a configured Git remote name")
     policy = dict(attempt=run["attempt"], repository=run["issue"].rsplit("#", 1)[0],
                   plan=rows, base=args.base, policy=args.policy,
-                  required=required, remote=args.remote, delivery=args.delivery, close=args.close,
+                  required=required, related=related_paths(args.related),
+                  remote=args.remote, delivery=args.delivery, close=args.close,
                   post=criteria(args.after_merge), acceptance=criteria(args.accept))
     require(not args.close or args.delivery == "merge", "Closing requires a merge assignment")
     if old:
@@ -265,7 +280,20 @@ def contains(ancestor, commit):
     git("merge-base", "--is-ancestor", ancestor, commit)
 
 
-def register(path, proof, args):
+def can_reuse(proof, rows, values):
+    if (not proof.get("related") or proof["delivery"] == "local" or not proof.get("base_sha")
+            or values["base_sha"] == proof["base_sha"] or values["sha"] == proof["sha"]
+            or any(proof[k] != values[k] for k in ("writers", "reviewers", "exception"))):
+        return False
+    try:
+        gate(proof, rows)
+        return unrelated_tree(proof, values["base_sha"]) == git("rev-parse", values["sha"] + "^{tree}")
+    except (ValueError, subprocess.CalledProcessError):
+        # A fresh candidate is still valid, but needs both sets of checks.
+        return False
+
+
+def register(path, proof, rows, args):
     require(not proof.get("merged"), "This candidate has already merged")
     writers = contributors(path, proof, [member(v) for v in args.changed_by])
     reviewers = [member(v) for v in args.verify_with]
@@ -275,15 +303,21 @@ def register(path, proof, args):
     values = dict(sha=args.sha, base_sha=args.base_sha, writers=writers,
                   reviewers=reviewers, exception=args.same_family_reason)
     # Another ticket can land even when this registration is a replay.
+    replay = all(proof.get(k) == v for k, v in values.items())
     if proof["delivery"] != "local":
-        fresh_base({**proof, **values})
+        fresh_base({**proof, **values}, allow_advance=replay)
     elif args.base_sha:
         contains(args.base_sha, args.sha)
-    if all(proof.get(k) == v for k, v in values.items()):
+    if replay:
         return
     updated = {k: v for k, v in proof.items() if k not in ("submissions", "authorization")}
     updated.update(**values, results={}, round=uuid.uuid4().hex)
+    if can_reuse(proof, rows, values):
+        updated["results"] = {key: dict(result, valid_for=args.sha) for key, result in proof["results"].items()}
+        updated["submissions"] = proof["submissions"]
     replace_round(path, proof if proof.get("sha") else None, updated)
+    if updated["results"]:
+        print("Reused passing checks for an unchanged ticket patch. Check CI on the new head.")
 
 
 def review_revision(proof):
@@ -305,9 +339,9 @@ def submit(path, proof, rows, args, run):
         if decision == "PASS":
             result = proof["results"].get("independent/" + key, {})
             receipt, _, finding = finding.partition(" ")
-            require(result.get("sha") == args.sha and result.get("receipt") == receipt and
+            require(applies_to(result, args.sha) and result.get("receipt") == receipt and
                     result.get("exit") == 0 and finding.strip(), f"Missing independent receipt or finding for {key}")
-            decision += " " + args.sha + " " + receipt
+            decision += " " + result["sha"] + " " + receipt
         verdicts[key] = decision + " " + finding.strip().replace("|", "&#124;")
     record = dict(thread=args.thread, revision=args.revision, verdicts=verdicts)
     unresolved = any(not verdict.startswith("PASS ") for verdict in verdicts.values())
@@ -355,38 +389,99 @@ def remote_tip(proof):
     return sha
 
 
-def fresh_base(proof, pr=None):
+def raw_diff(base, tree):
+    # Full before/after object IDs and modes. Keep both sides of renames, including
+    # paths with whitespace or non-UTF-8 bytes, independent of Git's diff settings.
+    return subprocess.check_output([
+        "git", "diff", "--raw", "-z", "--no-abbrev", "--no-renames", "--no-relative",
+        "--no-ext-diff", "--no-textconv", "--ignore-submodules=none", base, tree, "--"])
+
+
+def check_inputs(sha, related, changes):
+    # Check the declared paths against the tested commit, never the working tree.
+    inputs = b"".join(os.fsencode(f"{sha}:{path}\n") for path in related)
+    types = subprocess.check_output(["git", "cat-file", "--batch-check=%(objecttype)"], input=inputs).splitlines()
+    require(len(types) == len(related) and all(t in (b"blob", b"tree") for t in types),
+            "Unknown verification input. Check the planned paths and verify again.")
+    # Common repository-wide inputs supplement the ticket's declared dependencies.
+    roots = {path.casefold() for path in related}
+    roots.update({".github", ".gitlab", ".gitlab-ci.yml", ".circleci", ".gitattributes", ".gitmodules",
+                  "codeowners", "jenkinsfile", "makefile", "dockerfile", "package.json", "package-lock.json",
+                  "pnpm-lock.yaml", "pnpm-workspace.yaml", "pyproject.toml", "requirements.txt", "go.mod",
+                  "go.sum", "go.work", "go.work.sum", "cargo.toml", "pom.xml", "build.gradle", "tsconfig.json"})
+    for raw in changes.split(b"\0")[1::2]:
+        name = os.fsdecode(raw).casefold()
+        if name.endswith((".lock", ".lockb")) or any(
+                name == root or name.startswith(root + "/") or root.startswith(name + "/") for root in roots):
+            raise ValueError(f"Related target change in {os.fsdecode(raw)!r}. Integrate and verify again.")
+
+
+def unrelated_tree(proof, tip):
+    """Prove the tested patch applies unchanged outside the frozen check inputs."""
+    base, sha = proof["base_sha"], proof["sha"]
+    require(proof.get("related"), "Target changed without a bounded verification scope. Integrate and verify again.")
+    require(git("merge-base", "--all", tip, sha) == base,
+            "Target history changed. Reconcile the branch and verify again.")
+    check_inputs(sha, proof["related"], raw_diff(base, tip))
+    try:
+        tree = git("merge-tree", "--write-tree", tip, sha)
+    except subprocess.CalledProcessError as error:
+        raise ValueError("Cannot predict a clean merge. Integrate the target and verify again.") from error
+    # Even an incomplete declaration cannot exclude any file in the ticket patch.
+    require(full_sha(tree) and raw_diff(base, sha) == raw_diff(tip, tree),
+            "The target changes the ticket's patch. Integrate and verify again.")
+    return tree
+
+
+def fresh_base(proof, pr=None, *, allow_advance=False):
     base = proof["base_sha"]
     require(full_sha(base), "Register the full target SHA before publication.")
-    require(remote_tip(proof) == base, "Target changed. Integrate the live target and verify again.")
+    tip = remote_tip(proof)
+    contains(base, proof["sha"])
+    if tip != base:
+        require(allow_advance, "Register against the current target.")
+        available = subprocess.run(["git", "cat-file", "-e", tip + "^{commit}"], stderr=subprocess.DEVNULL)
+        require(available.returncode == 0,
+                "Fetch the live target and repeat the gate before deciding which checks to rerun.")
     if pr is not None:
         for name in ("baseSha", "baseCommitSha"):
-            require(pr.get(name, base) == base, "Forge and verified target differ")
-    contains(base, proof["sha"])
+            require(pr.get(name, tip) == tip, "Forge and live target differ")
+        behind = pr.get("behindBy")
+        if behind is not None:
+            require(type(behind) is int and behind >= 0, "Invalid target distance")
+            distance = 0 if tip == base else int(git("rev-list", "--count", proof["sha"] + ".." + tip))
+            require(behind == distance, "Target distance changed. Refresh the request and resolve conflicts.")
+    if tip == base:
+        return tip, git("rev-parse", proof["sha"] + "^{tree}")
+    tree = unrelated_tree(proof, tip)
+    require(remote_tip(proof) == tip, "Target moved during the merge check. Fetch and repeat the gate.")
+    return tip, tree
 
 
 def merged(path, proof, run, args):
     pr = args.pr
     repo, number = forge_ref(pr["url"], request=True)
-    require(proof.get("authorization") == dict(number=args.number, sha=args.sha) and
+    authorization = proof.get("authorization", {})
+    require(authorization.get("number") == args.number and authorization.get("sha") == args.sha and
             repo == run["issue"].rsplit("#", 1)[0] and number == args.number == pr["number"] and
             pr["state"] == "merged" and pr["baseBranch"] == proof["base"] and pr["headSha"] == args.sha and
             pr["repository"].casefold() in (repo, repo.split("/", 1)[1]),
             "Unconfirmed merge or wrong request")
     tip = remote_tip(proof)
     contains(args.commit, tip)
-    contains(proof["base_sha"], args.commit)
-    require(args.commit != proof["base_sha"], "The old base cannot be the merge")
+    base = authorization["base_sha"]
+    contains(base, args.commit)
+    require(args.commit != base, "The old base cannot be the merge")
     if pr.get("mergeCommitSha"):
         require(pr["mergeCommitSha"] == args.commit, "Wrong merge commit")
     else:
         # T3 may omit the merge SHA. Verify the reviewed head itself landed or
         # identify its squash/merge directly on the verified target lineage.
-        landed = git("rev-list", "--first-parent", proof["base_sha"] + ".." + tip).splitlines()
+        landed = git("rev-list", "--first-parent", base + ".." + tip).splitlines()
         require(args.commit in landed and (args.commit == args.sha or
-                git("rev-parse", args.commit + "^1") == proof["base_sha"]),
+                git("rev-parse", args.commit + "^1") == base),
                 "Fetch target history and confirm the exact merge commit")
-    require(git("rev-parse", args.sha + "^{tree}") == git("rev-parse", args.commit + "^{tree}"),
+    require(authorization["tree"] == git("rev-parse", args.commit + "^{tree}"),
             "Merged tree differs from reviewed code")
     require(proof.get("merged", args.commit) == args.commit, "Different merge already recorded")
     if not proof.get("merged"):
@@ -432,13 +527,14 @@ def update(args, result=None, receipt=None, resume=False):
             require(not proof.get("merged"), "Candidate already merged. Use the post-merge gates.")
             require_head(args.sha)
         if args.action == "candidate":
-            register(path, proof, args)
+            register(path, proof, rows, args)
             return
         require(proof.get("sha") == args.sha, "Record the current candidate and roster first")
         require(contributors(path, proof) == proof["writers"], "Register all disclosed writers first")
         independent(proof["writers"], proof["reviewers"], proof["exception"])
         if args.action == "brief":
             print(json.dumps(dict(sha=args.sha, base=proof["base"], base_sha=proof["base_sha"],
+                                  related=proof.get("related", []),
                                   review_revision=review_revision(proof), requirements=plan), indent=2))
         elif args.action == "submit":
             submit(path, proof, rows, args, run)
@@ -460,13 +556,13 @@ def update(args, result=None, receipt=None, resume=False):
             elif args.pr is not None:
                 target = merge_target(args.pr, args.number, run, proof)
                 require(proof["delivery"] == "merge", "Merge outside assigned scope")
-                fresh_base(proof, args.pr)
+                base, tree = fresh_base(proof, args.pr, allow_advance=True)
                 if args.authorize:
-                    proof["authorization"] = dict(number=args.number, sha=args.sha)
+                    proof["authorization"] = dict(number=args.number, sha=args.sha, base_sha=base, tree=tree)
                     save(path, proof)
             elif args.publish:
                 require(proof["delivery"] != "local", "Publication outside assigned scope")
-                fresh_base(proof)
+                fresh_base(proof, allow_advance=True)
             print(json.dumps(target))
 
 
@@ -479,6 +575,8 @@ def main():
     plan.add_argument("--remote", default="origin")
     plan.add_argument("--policy", default="", help="Repository policy source")
     plan.add_argument("--required", action="append", default=[], help="Required CI name (repeatable)")
+    plan.add_argument("--related", action="append", default=[], metavar="PATH",
+                      help="File or directory used by the checks (repeat for all inputs, default: whole repository)")
     plan.add_argument("--delivery", choices=("local", "review", "merge"), default="local")
     plan.add_argument("--after-merge", action="append", default=[], metavar="ID=REQUIREMENT")
     plan.add_argument("--accept", action="append", default=[], metavar="ID=REQUIREMENT")
