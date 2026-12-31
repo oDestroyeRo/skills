@@ -77,17 +77,25 @@ def history_entry(directory):
 
 
 @contextmanager
+def directory_lock(directory):
+    directory.mkdir(parents=True, mode=0o700, exist_ok=True)
+    # Lock the directory so replacing any individual file keeps the lock valid.
+    fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        yield
+    finally:
+        os.close(fd)
+
+
+@contextmanager
 def locked(issue, *, require_attempt=True):
     if os.environ.get("DSTACK_TICKET_HOST") != host_id():
         raise ValueError("Run or relay this operation on the configured DSTACK_TICKET_HOST")
     key = issue_key(issue)
     digest = hashlib.sha256(key.encode()).hexdigest()
     directory = Path.home() / ".t3" / "ticket-checks" / digest
-    directory.mkdir(parents=True, mode=0o700, exist_ok=True)
-    # Lock the directory so replacing any individual file keeps the lock valid.
-    fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-    try:
-        fcntl.flock(fd, fcntl.LOCK_EX)
+    with directory_lock(directory):
         run = read_json(directory / "RUN.json")
         if run is not None and (run["issue"] != key or run["host"] != host_id()
                                 or not run["attempt"]
@@ -98,5 +106,3 @@ def locked(issue, *, require_attempt=True):
         if require_attempt and (not run or run["attempt"] != os.environ.get("DSTACK_ATTEMPT")):
             raise ValueError("Missing or stale ticket attempt. Check --inspect and confirm the handoff.")
         yield directory, run
-    finally:
-        os.close(fd)

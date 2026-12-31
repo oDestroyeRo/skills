@@ -24,7 +24,7 @@ All participants follow the same loop. Work directly on an eligible task, includ
 
 After **every** update handle `READY` by claiming the task or finding an eligible peer, and `WAKE` by resuming or notifying the waiting peer. Before yielding, check `work.py --status` for missed work. If the ticket is still short of its stopping point, add the missing next task. Never leave runnable work without a claim or an explicit blocker. With only external waits left, confirm the wake path and yield. Do not poll.
 
-Any peer can split, claim, hand off or finish work. Keep dependent steps local. Bring in help for independent work that saves time or closes a coverage gap, within user and harness limits. Use a [task brief](references/coordination.md#share-a-claim) and verify the actual thread, provider, model and family, including failovers. Preserve capacity for independent verification. Keep one writer per worktree, isolate parallel edits and serialize changes to `CHECKS.md`. Retire with a handoff for unfinished claims.
+Any peer can split, claim, hand off or finish work. Keep dependent steps local. Bring in help for independent work that saves time or closes a coverage gap, within user and harness limits. For new independent tasks and `READY` follow-ups, [automatically use available linked machines](references/scheduling.md#assign-independent-work) when recruiting a peer. Use a [task brief](references/coordination.md#share-a-claim) and verify the actual thread, provider, model and family, including failovers. Preserve capacity for independent verification. Keep one writer per worktree, isolate parallel edits and serialize changes to `CHECKS.md`. Retire with a handoff for unfinished claims.
 
 ## What must be true
 

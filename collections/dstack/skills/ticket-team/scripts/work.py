@@ -10,6 +10,7 @@ import uuid
 
 sys.dont_write_bytecode = True  # Installed skills must stay immutable.
 from ticket import RUN_VERSION, history_entry, host_id, issue_key, locked, write_atomic
+import workers
 
 
 LEGACY = (
@@ -247,6 +248,8 @@ def notify(rows, run, before):
 def tasks(path, args, run):
     rows = read_rows(path, WORK)
     if args.status:
+        # Recover a reservation left behind if a prior update stopped after writing WORK.md.
+        workers.reconcile(path.parent, run, rows)
         active = sorted(working_owners(rows))
         print(f"Working owners ({len(active)})", *active)
         for key, row in rows.items():
@@ -259,6 +262,7 @@ def tasks(path, args, run):
         before = ready(rows, run)
         result = retire(rows, args) if args.retire else change_task(rows, args)
         write_rows(path, WORK, rows)
+        workers.reconcile(path.parent, run, rows)
         print(result)
     notify(rows, run, before)
 
@@ -275,6 +279,7 @@ def attempt(directory, args, run):
         board = directory / "WORK.md"
         if any(row.state != "done" for row in read_rows(board, WORK).values()):
             raise ValueError("Resolve all outstanding tasks before releasing the ticket")
+        workers.reconcile(directory, run, {}, release=True)
         # Completed tasks must not satisfy dependencies in a later attempt.
         dest = history_entry(directory)
         if board.exists():
@@ -291,10 +296,15 @@ def brief(directory, args, run):
     if not row or (row.owner, row.revision, row.state) != (owner, int(revision), "working"):
         raise ValueError("Expected task, owner and current working revision")
     scripts = Path(__file__).resolve().parent
-    print(f"Ticket {args.ticket} on {run['host']}, attempt {run['attempt']}. "
-          f"Task {task} revision {revision}, owner {owner}. "
-          f"Board {directory}. Scripts {scripts}.")
-    print((scripts.parent / "references" / "assignment.md").read_text().strip())
+    text = (f"Ticket {args.ticket} on {run['host']}, attempt {run['attempt']}. "
+            f"Task {task} revision {revision}, owner {owner}. "
+            f"Board {directory}. Scripts {scripts}.\n" +
+            (scripts.parent / "references" / "assignment.md").read_text().strip())
+    if args.place:
+        route = workers.reconcile(directory, run, rows, launch=(task, owner, row.revision, args.inventory))
+        print(json.dumps(dict(brief=text, **route)))
+    else:
+        print(text)
 
 
 def main():
@@ -312,6 +322,7 @@ def main():
     actions.add_argument("--release", action="store_true", help="Finish the current ticket attempt")
     actions.add_argument("--status", action="store_true", help="List unfinished work and pending follow-ups")
     actions.add_argument("--brief", nargs=3, metavar=("TASK", "OWNER", "REV"))
+    parser.add_argument("--place", action="store_true", help="Place a new peer using T3 inventory on stdin")
     parser.add_argument("--blind", action="store_true", help="Omit handoff text from status")
     actions.add_argument("--queue", nargs=2, metavar=("TASK", "NOTE"), help="Register unclaimed work")
     actions.add_argument("--retire", nargs="+", metavar=("OWNER", "TASK=REV"))
@@ -326,6 +337,8 @@ def main():
         parser.error("Expected a positive --limit")
     if args.blind and not args.status:
         parser.error("--blind requires --status")
+    if args.place and not args.brief:
+        parser.error("--place requires --brief")
     if args.kind is not None and args.search is None:
         parser.error("--kind requires --search")
     if args.start:
@@ -337,6 +350,8 @@ def main():
     elif len(args.change) != 5:
         parser.error("Expected TASK REV OWNER STATE NOTE and optional positive --limit")
     try:
+        if args.place:
+            args.inventory = json.load(sys.stdin)
         with locked(args.ticket, require_attempt=not (args.start or args.inspect)) as (directory, run):
             if args.start or args.inspect or args.release:
                 attempt(directory, args, run)

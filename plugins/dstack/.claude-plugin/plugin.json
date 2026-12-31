@@ -1,6 +1,6 @@
 {
   "name": "dstack",
-  "version": "1.0.81",
+  "version": "1.0.82",
   "description": "T3 Code workflows for planning, implementing, and independently verifying GitHub and GitLab issues.",
   "author": {
     "name": "oDestroyeRo",
