@@ -43,7 +43,7 @@ python3 "$work" "$ticket" cases 1 p2 working "Exercise the interface"
 
 ## Share a claim
 
-Reuse a suitable peer or start one within the available budget. Follow the T3 delegation rules for model discovery, settings, isolation and follow-ups. Confirm that the peer can act within the task’s scope. For a new thread reserve a unique peer ID under the working limit, then bind it to the verified thread. If launch fails, release the claim and process the resulting event. Prevent duplicate launches by claiming before recruiting.
+Reuse a suitable peer or start one within the available budget. Follow the T3 delegation rules for model discovery, settings, isolation and follow-ups. Confirm that the peer can act within the task’s scope. Claim the task under the working limit with a unique peer ID per thread. For a new thread or an idle remote peer, [reserve capacity and delegate](scheduling.md#assign-independent-work). Bind the peer to its verified environment and thread. Release a failed launch only after confirming no child is active. Process the resulting event.
 
 ```sh
 python3 "$work" "$ticket" --brief cases p2 2
@@ -56,7 +56,7 @@ The [shared brief](assignment.md) checks the current working revision and omits 
 
 Process follow-ups on queue, claim, wait, completion, handoff, retirement and review updates. `--status` shows unfinished work, outstanding prerequisites and replayable notifications. When capacity opens, previously blocked notifications become eligible. Read status before yielding and on recovery. Avoid polling.
 
-- `READY` means unclaimed work. The peer handling the update checks current status and takes the task or recruits an eligible peer. No remote message is sent automatically. If several peers act, only the first claim at the current revision succeeds. When a claim fails, reread before acting. Keep working while eligible tasks remain.
+- `READY` means unclaimed work. The peer handling the update checks current status and takes the task or [recruits an eligible peer](#share-a-claim). Only the first claim at the current revision succeeds. Route work after a successful claim. Never launch from event text alone. When a claim fails, reread before acting. Keep working while eligible tasks remain.
 - `WAKE` names a waiting peer in this attempt. Recheck the attempt, revision, prerequisites, scope and SHA on receipt. Resume a waiting claim with `working`. If it is yours, continue locally. If another claim takes the last slot before you resume, update the waiting note at its current revision so the next wake has a fresh request ID. A wake carries no new instructions or permissions.
 - If work cannot proceed, identify the exact blocker, leave a retry or external wake path and surface the blocker in the user’s chat when needed. Never abandon work because a notification failed.
 

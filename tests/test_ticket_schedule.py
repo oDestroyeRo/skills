@@ -1,3 +1,4 @@
+from concurrent.futures import ThreadPoolExecutor
 import json
 import signal
 import subprocess
@@ -7,6 +8,11 @@ import time
 from test_ticket_work import ISSUE, SCRIPT, TicketFixture
 
 RESOURCES = SCRIPT.with_name("resources.py")
+
+
+def worker(name, cpu=4, memory=8, disk=16):
+    return dict(environmentId=name, projectId=name + "-project", freeCpus=cpu,
+                memoryAvailableGb=memory, diskFreeGb=disk)
 
 
 class ParallelTicketTest(TicketFixture):
@@ -26,6 +32,102 @@ class ParallelTicketTest(TicketFixture):
         self.assertIn(self.env["DSTACK_ATTEMPT"], brief)
         self.assertNotIn("Do not disclose", brief + self.update("--status", "--blind"))
         self.assertIn("Do not disclose this note", self.update("--status"))
+
+    def placement(self, task, *machines, issue=ISSUE, revision=1, owner=None, success=True,
+                  repository="github.com/team/demo"):
+        cmd = [sys.executable, str(SCRIPT), issue, "--brief", task, owner or task, str(revision), "--place"]
+        data = json.dumps(dict(repository=repository, workers=machines))
+        proc = subprocess.run(cmd, env=self.envs[issue], input=data, capture_output=True, text=True, timeout=10)
+        self.assertEqual(proc.returncode == 0, success, proc.stdout + proc.stderr)
+        return json.loads(proc.stdout) if success else proc.stderr
+
+    def claim(self, task, issue=ISSUE):
+        subprocess.run([sys.executable, str(SCRIPT), issue, task, "0", task, "working", "New peer"],
+                       env=self.envs[issue], check=True, capture_output=True)
+
+    def test_simultaneous_tickets_share_worker_capacity_and_replays_keep_the_destination(self):
+        candidates = [worker("big", cpu=1.9), worker("small", cpu=1)]
+        self.claim("a")
+        self.claim("b", self.other)
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            a = pool.submit(self.placement, "a", *candidates)
+            b = pool.submit(self.placement, "b", *candidates, issue=self.other)
+            routes = [a.result(), b.result()]
+        self.assertEqual({p["target"]["environmentId"] for p in routes}, {"big", "small"})
+        self.claim("c")
+        self.assertIsNone(self.placement("c", *candidates)["target"])
+        replay = self.placement("a", worker("new"))
+        self.assertEqual(replay, dict(routes[0], replay=True))
+        self.update("a", "1", "a", "open", "Launch failed before starting")
+        self.update("a", "2", "new", "working", "Retry")
+        retry = self.placement("a", *candidates, revision=3, owner="new")
+        self.assertNotEqual(retry["clientRequestId"], replay["clientRequestId"])
+        self.assertEqual(retry["target"], replay["target"])
+
+    def test_waiting_peer_holds_its_slot_until_retirement_or_completion(self):
+        options = [worker("a", memory=2), worker("b", disk=1, cpu=2)]
+        for task in ("first", "second", "third", "fourth", "fifth"):
+            self.claim(task)
+        self.assertEqual(self.placement("first", *options)["target"]["environmentId"], "a")
+        self.assertEqual(self.placement("second", *options)["target"]["environmentId"], "b")
+        self.update("second", "1", "second", "waiting", "External event")
+        self.assertEqual(self.placement("third", *options)["target"]["environmentId"], "a")
+        self.assertIsNone(self.placement("fourth", *options)["target"])
+        self.update("second", "2", "second", "working", "Resumed")
+        self.assertIsNone(self.placement("fifth", *options)["target"])
+        self.update("--retire", "second", "second=3")
+        self.claim("sixth")
+        self.assertEqual(self.placement("sixth", *options)["target"]["environmentId"], "b")
+
+    def test_idle_peer_reacquires_its_original_machine_before_reuse(self):
+        machine = worker("a", cpu=1)
+        self.claim("first")
+        first = self.placement("first", machine)
+        self.update("first", "1", "first", "done", "Finished")
+        self.claim("second")
+        self.assertEqual(self.placement("second", machine)["target"], first["target"])
+        self.update("again", "0", "first", "working", "New task")
+        self.placement("again", machine, worker("b"), owner="first", success=False)
+        self.update("second", "1", "second", "done", "Finished")
+        self.placement("again", worker("b"), owner="first", success=False)
+        route = self.placement("again", machine, worker("b"), owner="first")
+        self.assertTrue(route["reuse"])
+        self.assertNotEqual(route["clientRequestId"], first["clientRequestId"])
+        self.assertEqual(route["target"], first["target"])
+        self.claim("third")
+        self.assertIsNone(self.placement("third", machine)["target"])
+        self.update("again", "1", "first", "done", "Finished")
+        self.update("third", "1", "third", "done", "Finished")
+        self.update("--release")
+        self.assertEqual(json.loads((self.directory.parent / "capacity/workers.json").read_text()), {})
+
+    def test_status_recovers_interruption_between_board_and_capacity_writes(self):
+        self.claim("first")
+        machine = worker("a", cpu=1)
+        self.placement("first", machine)
+        pool = self.directory.parent / "capacity/workers.json"
+        before = pool.read_bytes()
+        self.update("first", "1", "first", "done", "Finished")
+        pool.write_bytes(before)
+        self.update("--status", "--blind")
+        self.claim("next", self.other)
+        route = self.placement("next", machine, issue=self.other)
+        self.assertEqual(route["target"]["environmentId"], "a")
+
+    def test_placement_requires_a_current_claim_attempt_and_valid_repository_inventory(self):
+        self.claim("a")
+        for changes in [dict(owner="another"), dict(revision=2), dict(repository="github.com/other/demo")]:
+            self.placement("a", worker("ok"), success=False, **changes)
+        for invalid in [[worker("")], [worker("x", cpu=0)], [worker("x", memory=float("nan"))],
+                        [worker("x"), worker("x")], [dict(environmentId="x", projectId="p")]]:
+            self.placement("a", *invalid, success=False)
+        self.envs[ISSUE] = self.envs[self.other]
+        self.placement("a", worker("ok"), success=False)
+        self.envs[ISSUE] = self.env
+        self.assertIsNone(self.placement("a")["target"])
+        self.update("a", "1", "a", "done", "Finished")
+        self.placement("a", worker("ok"), revision=2, success=False)
+        self.assertEqual(json.loads((self.directory.parent / "capacity/workers.json").read_text()), {})
 
     def start_job(self, issue, *args):
         proc = subprocess.Popen([sys.executable, str(RESOURCES), issue, *args],
