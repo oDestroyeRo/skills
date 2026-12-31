@@ -26,13 +26,11 @@ def choose(inventory, run, assignments, previous=None):
         free = [worker.get(key) for key in ("freeCpus", "memoryAvailableGb", "diskFreeGb")]
         if not all(type(value) in (float, int) and math.isfinite(value) and value >= 1 for value in free):
             raise ValueError("Expected available CPU, memory and disk for each worker")
-        # Spread simultaneous launches before reusing a machine. Count reservations
-        # even if a new child hasn't started consuming resources yet.
         if previous and previous != dict(environmentId=env, projectId=project):
             continue
-        if occupied[env] < int(min(free)):
-            cores, memory, disk = free
-            choices.append((occupied[env], -cores, -memory, -disk, env, project))
+        # Balance concurrent launches across healthy machines without capping workers.
+        cores, memory, disk = free
+        choices.append((occupied[env], -cores, -memory, -disk, env, project))
     if not choices:
         if previous:
             raise ValueError("Previous worker unavailable. Hand off the claim before recruiting another peer.")
@@ -52,8 +50,7 @@ def reconcile(directory, run, rows, *, launch=None, release=False):
         attempt = run["attempt"]
         previous = assignments.get(attempt, {})
         live = {row.owner for row in rows.values() if row.state in ("working", "waiting")}
-        # A wake resumes on the same machine. Keep its slot until the last live
-        # claim ends. A later claim by an idle peer needs fresh admission.
+        # Waiting peers resume on the same machine and still count for balancing.
         peers = {}
         if not release:
             for owner, entry in previous.items():
