@@ -111,18 +111,16 @@ test("an unconfirmed or unknown send result leaves the same event for relay", as
   }
 });
 
-test("repository wakes require both trusted attempts", async () => {
-  const peer = { ...contact, attempt: "peer" };
-  const routes = new Map([["repo#3", peer]]);
-  for (const [source, target, expected] of [
-    [attempt, "peer", 1], ["stale", "peer", 0], [attempt, "wrong", 0],
-  ]) {
-    const output = wake("repo#3", { task: "repository", attempt: target, sourceAttempt: source });
-    const tools = harness({ status: "idle" }, () => ({ exit_code: 0, output }));
-    await updateAndWake(tools, "release", routes, attempt);
-    assert.equal(tools.sent.length, expected);
-    if (expected) assert.match(tools.sent[0].message, /schedule.py status/);
-  }
+test("legacy repository wakes and contacts from other attempts cannot resume a peer", async () => {
+  const routes = new Map([["repo#3", { ...contact, attempt: "peer" }], ["local", contact]]);
+  const output = [
+    wake("repo#3", { task: "repository", attempt: "peer", sourceAttempt: attempt }),
+    wake("local", { task: "repository", sourceAttempt: "peer" }),
+    wake("repo#3"),
+  ].join("\n");
+  const tools = harness({ status: "idle" }, () => ({ exit_code: 0, output }));
+  await updateAndWake(tools, "complete", routes, attempt);
+  assert.equal(tools.sent.length, 0);
 });
 
 test("ready work returns to the active peer for a claim without messaging arbitrary contacts", async () => {

@@ -9,8 +9,7 @@ from typing import NamedTuple
 import uuid
 
 sys.dont_write_bytecode = True  # Installed skills must stay immutable.
-from schedule import require_departed
-from ticket import history_entry, host_id, issue_key, locked, write_atomic
+from ticket import RUN_VERSION, history_entry, host_id, issue_key, locked, write_atomic
 
 
 LEGACY = (
@@ -269,13 +268,13 @@ def attempt(directory, args, run):
     if args.start:
         if run:
             raise ValueError("Ticket already started. Use --inspect to confirm the existing attempt.")
-        run = dict(issue=issue_key(args.ticket), host=host_id(), attempt=uuid.uuid4().hex, limit=args.limit)
+        run = dict(version=RUN_VERSION, issue=issue_key(args.ticket), host=host_id(),
+                   attempt=uuid.uuid4().hex, limit=args.limit)
         write_atomic(path, json.dumps(run) + "\n")
     elif args.release:
         board = directory / "WORK.md"
         if any(row.state != "done" for row in read_rows(board, WORK).values()):
             raise ValueError("Resolve all outstanding tasks before releasing the ticket")
-        require_departed(directory, run)
         # Completed tasks must not satisfy dependencies in a later attempt.
         dest = history_entry(directory)
         if board.exists():

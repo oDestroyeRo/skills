@@ -9,7 +9,6 @@ import { runInNewContext } from "node:vm";
 
 const scripts = new URL("../collections/dstack/skills/ticket-team/scripts/", import.meta.url);
 const work = fileURLToPath(new URL("work.py", scripts));
-const schedule = fileURLToPath(new URL("schedule.py", scripts));
 const verify = fileURLToPath(new URL("verify.py", scripts));
 const source = await readFile(new URL("merge.js", scripts), "utf8");
 const mergeVerified = runInNewContext(source + "\nmergeVerified");
@@ -39,7 +38,6 @@ test("T3 merge requires live evidence from the detached runner and the full MR c
   run("git", "-c", "user.name=fixture", "-c", "user.email=fixture@example.invalid", "commit", "-qm", "test");
   const sha = run("git", "rev-parse", "HEAD");
   const check = (...args) => run("python3", verify, ticket, ...args);
-  run("python3", schedule, ticket, "join", "--base", "main");
   check("plan", "--base", "main", "--delivery", "merge", "--policy", "branch rules", "--required", "unit");
   check("candidate", sha, "--base-sha", sha, "--changed-by", "a", "provider1", "gpt-6", "gpt",
     "--verify-with", "b", "provider2", "gemini-4", "gemini");
@@ -84,7 +82,6 @@ test("T3 merge requires live evidence from the detached runner and the full MR c
   assert.equal(merges.length, 0);
   await deliver();
   assert.deepEqual({ ...merges[0] }, { repository, number: 4, expectedHeadSha: sha, method: "squash" });
-  run("python3", schedule, ticket, "leave", "--base", "main");
   run("python3", work, ticket, "--release");
   await assert.rejects(deliver, /stale ticket attempt/);
   assert.equal(merges.length, 1);

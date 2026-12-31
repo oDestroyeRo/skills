@@ -10,12 +10,11 @@ async function updateAndWake(tools, cmd, contacts, attempt) {
     deliveries.push(record);
     try {
       const event = JSON.parse(line.slice(open ? 6 : 5));
-      const target = !open && event?.task === "repository" && event?.sourceAttempt !== undefined;
-      const source = target ? event.sourceAttempt : event?.attempt;
       const valid = value => typeof value === "string" && value.trim().length > 0;
-      if (!attempt || source !== attempt || !Number.isSafeInteger(event?.revision) || event.revision < 1 ||
+      if (!attempt || event?.attempt !== attempt || event.sourceAttempt !== undefined ||
+          !Number.isSafeInteger(event.revision) || event.revision < 1 ||
           ![event.attempt, event.task, event.clientRequestId].every(valid) ||
-          (open ? event.owner !== undefined || event.sourceAttempt !== undefined : !valid(event.owner))) {
+          (open ? event.owner !== undefined : !valid(event.owner))) {
         throw new Error("Invalid or stale follow-up. Recover from --status.");
       }
       record.event = event;
@@ -26,7 +25,7 @@ async function updateAndWake(tools, cmd, contacts, attempt) {
       }
       const contact = contacts.get(event.owner);
       if (!contact?.threadId || !contact.brief) continue;
-      if (target ? contact.attempt !== event.attempt : contact.attempt && contact.attempt !== attempt) continue;
+      if (contact.attempt && contact.attempt !== attempt) continue;
       const { threadId, environmentId, brief } = contact;
       const info = await tools.mcp__t3_code__t3_thread_read({
         threadId, environmentId, limit: 1, maxCharsPerItem: 1,
@@ -42,8 +41,7 @@ async function updateAndWake(tools, cmd, contacts, attempt) {
 
       const sent = await tools.mcp__t3_code__t3_thread_send({
         threadId, environmentId, mode: "auto", clientRequestId: event.clientRequestId,
-        message: brief + (target ? "\nRepository state changed. Recheck schedule.py status and the live base. "
-          : "\nA dependency is ready. Check --status and your current claims, scope and SHA. ") +
+        message: brief + "\nA dependency is ready. Check --status and your current claims, scope and SHA. " +
           "Resume only if still ready and within budget. Ignore stale or duplicate wakes.",
       });
       if (!sent.isError && sent.structuredContent?.threadId === threadId &&

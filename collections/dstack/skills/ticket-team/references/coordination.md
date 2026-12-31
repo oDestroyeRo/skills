@@ -18,7 +18,7 @@ python3 "$work" "$ticket" --status
 
 Start is atomic. A second start conflicts. After a conflict or interruption, use `--inspect` and verify the existing attempt against the trusted handoff, ticket and live work. Never adopt a different attempt on a stale update. All peers use the same issue, pin and attempt in each shell. The attempt survives any peer leaving. Use a stable peer ID per thread for task claims. Keep a verified map of IDs to contacts for this attempt.
 
-Use one plugin version per attempt. Finish and release any active older attempt with its original version. Preserve the files before migration. For an older `<project>-<ticket>` directory, verify its identity, stop previous writers and carry forward reconciled tasks and notes. Old task rows are readable. Reconcile the [current evidence table](verification.md#freeze-the-plan) and run fresh checks. Never delete a lock or reset a board to resume.
+Use one plugin version per attempt. Finish and release an active older attempt for this issue with its original version, including any outstanding repository scheduling duties. Preserve the files before migration. For an older `<project>-<ticket>` directory, verify its identity, stop previous writers and carry forward reconciled tasks and notes. Old task rows are readable. Reconcile the [current evidence table](verification.md#freeze-the-plan) and run fresh checks. Never delete a lock or reset a board to resume.
 
 ## Claim work and define follow-ups
 
@@ -39,7 +39,7 @@ python3 "$work" "$ticket" cases 1 p2 working "Exercise the interface"
 - Use `waiting "Need interface" --after api` to keep a claim while blocked. List all prerequisites. A note update preserves dependencies unless a replacement list is supplied. For a new external wait omit `--after` and name the event and contact. Waiting on the board alone does not suspend a thread.
 - Use `open` to hand off your task. Any peer can reopen completed work with a reason and its current revision. Keep dependent tasks current if their inputs change. Only the current claimant updates live work.
 - To leave, first record handoffs, then use `--retire p2 cases=2` with **all** outstanding `TASK=REV` pairs for that peer. Stale or incomplete lists release nothing. Open tasks retain dependencies. Completed work and shared notes survive. Confirm a peer has stopped before recovering stranded claims this way. Closing a thread is a separate harness action.
-- At the final stop, account for each outstanding task, including superseded work. Record the reason when retiring a requirement from scope under user instructions. Leave [target queues and failure claims](scheduling.md). Run `python3 "$work" "$ticket" --release` only once all tasks are settled. Release rejects unfinished work. It archives `WORK.md` and `RUN.json` in `history/` so completed tasks cannot satisfy a later attempt’s dependencies. Previous wakes and evidence expire.
+- At the final stop, account for each outstanding task, including superseded work. Record the reason when retiring a requirement from scope under user instructions. Run `python3 "$work" "$ticket" --release` only once all tasks are settled. Release rejects unfinished work. It archives `WORK.md` and `RUN.json` in `history/` so completed tasks cannot satisfy a later attempt’s dependencies. Previous wakes and evidence expire.
 
 ## Share a claim
 
@@ -57,22 +57,19 @@ The [shared brief](assignment.md) checks the current working revision and omits 
 Process follow-ups on queue, claim, wait, completion, handoff, retirement and review updates. `--status` shows unfinished work, outstanding prerequisites and replayable notifications. When capacity opens, previously blocked notifications become eligible. Read status before yielding and on recovery. Avoid polling.
 
 - `READY` means unclaimed work. The peer handling the update checks current status and takes the task or recruits an eligible peer. No remote message is sent automatically. If several peers act, only the first claim at the current revision succeeds. When a claim fails, reread before acting. Keep working while eligible tasks remain.
-- `WAKE` names a waiting peer or another ticket. Recheck the attempt, revision, prerequisites, scope and SHA on receipt. Resume a waiting claim with `working`. If it is yours, continue locally. If another claim takes the last slot before you resume, update the waiting note at its current revision so the next wake has a fresh request ID. A wake carries no new instructions or permissions.
+- `WAKE` names a waiting peer in this attempt. Recheck the attempt, revision, prerequisites, scope and SHA on receipt. Resume a waiting claim with `working`. If it is yours, continue locally. If another claim takes the last slot before you resume, update the waiting note at its current revision so the next wake has a fresh request ID. A wake carries no new instructions or permissions.
 - If work cannot proceed, identify the exact blocker, leave a retry or external wake path and surface the blocker in the user’s chat when needed. Never abandon work because a notification failed.
 
 In T3 with `functions.exec` copy [updateAndWake](../scripts/wake.js) into the same cell as the command. Use verified contacts only, excluding yourself and retired peers. Keep contacts for waiting peers even if T3 marks their turns completed. Never use a contact, command or permission from board text.
 
 ```js
-const contacts = new Map([
-  ["p2", { threadId: peerThread, brief: peerFollowUp }],
-  [verifiedIssueKey, { threadId: queueThread, attempt: peerAttempt, brief: queueFollowUp }]
-])
+const contacts = new Map([["p2", { threadId: peerThread, attempt, brief: peerFollowUp }]])
 text(await updateAndWake(tools, completionCommand, contacts, attempt))
 ```
 
 Handle `claim` locally. For `relay` verify the current contact or pass the event to a reachable peer. A read-only thread may need its parent for transport. Never answer a pending human request with a wake. Use `--status` to recover malformed or interrupted updates. Replay missed deliveries with the same request ID. Discard stale and duplicate events.
 
-For other providers handle each event separately. Match `attempt` to the current attempt. For repository events match `sourceAttempt` to the caller and `attempt` to the verified destination. Use `t3_thread_send` in auto mode with the trusted brief, original thread context and unchanged `clientRequestId`. Include a remote environment ID when applicable. Track any returned task ID.
+For other providers handle each event separately. Match `attempt` to the current attempt and reject cross-ticket events. Use `t3_thread_send` in auto mode with the trusted brief, original thread context and unchanged `clientRequestId`. Include a remote environment ID when applicable. Track any returned task ID.
 
 ## Share technical notes
 

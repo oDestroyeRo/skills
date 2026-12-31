@@ -24,13 +24,13 @@ python3 "$verify" "$ticket" plan --base main --remote origin --delivery merge \
   --accept 'A1=Confirm acceptance on the authorized rollout' --close
 ```
 
-Choose the permitted delivery boundary. `local` is the default. `review` permits publication only. `merge` requires a [queue turn](scheduling.md) once ready. Add `--close` only for authorized issue closure. Repeat `--after-merge` and `--accept` as needed and omit inapplicable requirements. Preserve the full plan on every replay. A held deployment, release, companion change or live check belongs to its actual stage. Never give it a local pass.
+Choose the permitted delivery boundary. `local` is the default. `review` permits publication only. `merge` includes the live merge gate. Add `--close` only for authorized issue closure. Repeat `--after-merge` and `--accept` as needed and omit inapplicable requirements. Preserve the full plan on every replay. A held deployment, release, companion change or live check belongs to its actual stage. Never give it a local pass.
 
 Claim the requirements task before editing the table. Discuss corrections under Talk, preserve every ID and required job and repeat the complete plan. Only the user can change the requested scope. Identical plan and candidate calls preserve receipts. A changed plan, SHA, pinned base, roster or exception starts a fresh round. Before replacing evidence, the runner archives the previous proof and available board files under `history/`. Preserve them as history only. When upgrading an older board, stop its prior writers, preserve the original files, reconcile all requirements and register the full new plan. Never import earlier receipts into an upgraded round.
 
 ## Register the candidate
 
-For publication fetch the target from the verified forge repository and confirm its current full SHA. Use a named remote (default `origin`) whose HTTPS or SSH clone URL identifies the issue repository. Confirm the candidate contains that commit. Local-only work can omit `--base-sha`. For merge work join when the candidate is ready and wait for `ready: true` **before** final checks.
+For publication fetch the target from the verified forge repository and confirm its current full SHA. Use a named remote (default `origin`) whose HTTPS or SSH clone URL identifies the issue repository. Confirm the candidate contains that commit. Local-only work can omit `--base-sha`. Start final checks as soon as this ticket is ready, even while other requests target the same branch.
 
 ```sh
 python3 "$verify" "$ticket" candidate "$sha" --base-sha "$base_sha" \
@@ -78,6 +78,15 @@ If submission was interrupted, check `work.py --status` and the recorded review 
 
 A local gate needs a submitted pass and matching implementation and independent evidence for every row. Use the first gate for local handoff. The second also requires publication scope and a fresh target check immediately before a push.
 
+## Target changes and merge conflicts
+
+Handle a moved target, behind branch or merge conflict as work on this ticket. Keep the same attempt and request.
+
+1. Read the live request and fetch the target. If a merge call had an uncertain outcome, confirm whether it already landed before retrying. For a merged request proceed to [merge confirmation](#after-merge-and-issue-closure). Reconcile unexpected source commits before changing the branch.
+2. Integrate the latest target in this ticket’s worktree following repository policy. Rebase unpublished work or merge the target into a published branch when permitted. Resolve conflicts file by file, preserving both changes and their tests. Regenerate generated files from their sources. Ask for a decision only if the requirements genuinely conflict. Never overwrite another session’s work or bypass branch protection.
+3. Review the combined diff and test the affected behavior. Recheck CI policy. [Register the updated commit](#register-the-candidate) with the current base and all contributors, including whoever resolved conflicts. A changed commit or pinned base requires fresh implementation and independent evidence. Discard stale approvals and check results for delivery decisions.
+4. Repeat the publication gate, update the authorized request and check CI and reviews on the new head. Run the live merge gate again just before merging. If the target moves again, reconcile the new changes. Never retry an unchanged failed merge blindly.
+
 ## Merge
 
 Recheck target rules, approvals, feedback and current remote head. Replan on policy changes. Require the complete CI list, including host-required jobs, and zero unresolved threads. Never disable branch protection. A moved target, stale head, ambiguous job or incomplete result blocks merge. The live gate checks the pinned branch directly even when T3 omits the distance behind. Keep forge protection against concurrent base changes enabled because the merge API conditions only the head.
@@ -103,4 +112,4 @@ python3 "$verify" "$ticket" confirm "$sha" "$merged" acceptance A1 PASS "$accept
 python3 "$verify" "$ticket" gate "$sha" --close
 ```
 
-Dispatch [queue wakes](coordination.md#dispatch-a-wake) from `merged` immediately. Confirm only planned IDs with independent evidence on the merged revision. Use `FAIL` or `QUESTION` and the reason for outstanding work. A nonpassing post-merge result clears later acceptance. These commands record human or agent assessments. They do not run hosted CI, deploy, query production or close issues. Require the last gate and user authorization before closing. Verify the issue on the forge before reporting closure.
+Confirm only planned IDs with independent evidence on the merged revision. Use `FAIL` or `QUESTION` and the reason for outstanding work. A nonpassing post-merge result clears later acceptance. These commands record human or agent assessments. They do not run hosted CI, deploy, query production or close issues. Require the last gate and user authorization before closing. Verify the issue on the forge before reporting closure.

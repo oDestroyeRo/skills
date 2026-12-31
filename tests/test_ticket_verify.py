@@ -1,3 +1,5 @@
+from concurrent.futures import ThreadPoolExecutor
+from functools import partial
 import json
 import os
 from pathlib import Path
@@ -8,7 +10,6 @@ from test_ticket_work import ISSUE, SCRIPT, TicketFixture
 
 
 VERIFY = SCRIPT.with_name("verify.py")
-SCHEDULE = SCRIPT.with_name("schedule.py")
 WRITER = ("--changed-by", "build", "codex", "gpt-6", "gpt")
 INDEPENDENT = ("--verify-with", "review", "claude-code", "claude-opus-5", "claude")
 HEADER = ("| ID | Kind | What must be true | Implementation evidence | Independent result |\n"
@@ -42,16 +43,17 @@ class VerificationTest(TicketFixture):
     def git(self, *args):
         return subprocess.check_output(["git", *args], cwd=self.repo, env=self.env, text=True).strip()
 
-    def verify(self, *args, success=True, pr=None):
-        proc = subprocess.run([sys.executable, str(VERIFY), ISSUE, *args], cwd=self.repo,
-                              env=self.env, input=json.dumps(pr) if pr is not None else None,
+    def verify(self, *args, success=True, pr=None, ticket=ISSUE, cwd=None, env=None):
+        proc = subprocess.run([sys.executable, str(VERIFY), ticket, *args], cwd=cwd or self.repo,
+                              env=env or self.env, input=json.dumps(pr) if pr is not None else None,
                               capture_output=True, text=True, timeout=20)
         self.assertEqual(proc.returncode == 0, success, proc.stdout + proc.stderr)
         return proc.stdout if success else proc.stderr
 
-    def write_checks(self, implementation="", independent=""):
-        self.table.write_text(HEADER + f"| C1 | test | reads the commit | {implementation} | {independent} |\n"
-                              + f"| C2 | command | clean build | {implementation} | {independent} |\n\n## Talk\n")
+    def write_checks(self, implementation="", independent="", *, table=None):
+        (table or self.table).write_text(
+            HEADER + f"| C1 | test | reads the commit | {implementation} | {independent} |\n"
+            + f"| C2 | command | clean build | {implementation} | {independent} |\n\n## Talk\n")
 
     def execute(self, thread, snippet="", report=PASS, success=True):
         code = ("from pathlib import Path; import os; "
@@ -74,20 +76,17 @@ class VerificationTest(TicketFixture):
         revision = revision or json.loads(self.verify("brief", self.sha))["review_revision"]
         return self.verify("submit", self.sha, thread, revision, pr=findings, success=success)
 
-    def queue(self, action):
-        output = subprocess.check_output([sys.executable, str(SCHEDULE), ISSUE, action, "--base", "main"],
-                                         cwd=self.repo, env=self.env, text=True)
-        return json.loads(output.splitlines()[0])
-
-    def prepare_merge(self, *options):
+    def start_branch(self):
         self.git("branch", "-M", "main")
         self.git("remote", "add", "origin", "git@github.com:team/demo.git")
         self.base = self.sha
         self.git("checkout", "-qb", "feature")
+
+    def prepare_merge(self, *options):
+        self.start_branch()
         self.git("commit", "-qm", "implementation", "--allow-empty")
         self.sha = self.git("rev-parse", "HEAD")
         self.verify(*self.plan, "--delivery", "merge", *options)
-        self.assertTrue(self.queue("join")["ready"])
         self.verify("candidate", self.sha, "--base-sha", self.base, *WRITER, *INDEPENDENT)
         self.record()
 
@@ -280,23 +279,82 @@ class VerificationTest(TicketFixture):
         self.verify("gate", self.sha, success=False)
         self.verify("candidate", self.sha, *WRITER, *INDEPENDENT, success=False)
 
-    def test_merge_turn_required_and_behind_or_moved_or_unreadable_base_refused(self):
-        self.verify(*self.plan, "--delivery", "merge")
-        self.verify("candidate", self.sha, "--base-sha", self.sha, *WRITER, *INDEPENDENT, success=False)
+    def test_behind_or_moved_or_unreadable_base_refused_without_a_queue(self):
         self.prepare_merge()
         self.verify("gate", self.sha, "--publish")
         live = ("gate", self.sha, "--number", "2")
         pr = self.request()
-        for change in (dict(behindBy=2), dict(behindBy="0"), dict(baseSha=self.sha)):
+        for change in (dict(behindBy=2), dict(mergeability="conflicting")):
+            error = self.verify(*live, pr={**pr, **change}, success=False)
+            self.assertIn("resolve conflicts", error)
+        for change in (dict(behindBy="0"), dict(baseSha=self.sha)):
             self.verify(*live, pr={**pr, **change}, success=False)
         self.verify(*live, pr={**pr, "behindBy": None})
         self.git("branch", "-f", "main", self.sha)
+        self.verify("candidate", self.sha, "--base-sha", self.base, *WRITER, *INDEPENDENT, success=False)
         self.verify(*live, pr={**pr, "behindBy": 0}, success=False)
         self.verify("gate", self.sha, "--publish", success=False)
         self.git("branch", "-D", "main")
         self.verify(*live, pr=pr, success=False)
-        self.queue("leave")
-        self.verify("gate", self.sha, success=False)
+        self.verify("gate", self.sha)
+
+    def test_parallel_tickets_on_one_target_and_reverification_after_a_conflict(self):
+        self.start_branch()
+        other = ISSUE[:-1] + "2"
+        claim = json.loads(self.update("--start", "--limit", "2", ticket=other))
+        checkout = self.repo.parent / "other"
+        self.git("worktree", "add", "-q", "-b", "other", str(checkout), self.base)
+        verify_other = partial(self.verify, ticket=other, cwd=checkout,
+                               env=dict(self.env, DSTACK_ATTEMPT=claim["run"]["attempt"]))
+        for tree in (self.repo, checkout):
+            (tree / "features").write_text(tree.name + "\n")
+            self.git("-C", str(tree), "add", "features")
+            self.git("-C", str(tree), "commit", "-qm", tree.name)
+
+        def ready(verify, table, sha, number, expected):
+            def run(thread):
+                code = ("from pathlib import Path; "
+                        f"assert Path('features').read_text().splitlines() == {expected!r}; "
+                        f"Path('{{junit}}').write_text({PASS!r})")
+                return verify("run", sha, thread, "C1,C2", "--", sys.executable, "-c", code).split()[-1]
+
+            self.write_checks(table=table)
+            verify(*self.plan, "--delivery", "merge")
+            verify("candidate", sha, "--base-sha", self.base, *WRITER, *INDEPENDENT)
+            self.write_checks(f"{sha} {run('build')} enabled", table=table)
+            revision = json.loads(verify("brief", sha))["review_revision"]
+            receipt = run("review")
+            verify("submit", sha, "review", revision, pr={key: f"PASS {receipt} present" for key in ("C1", "C2")})
+            verify("gate", sha, "--publish")
+            pr = dict(self.request(), number=number, headSha=sha, url=f"https://github.com/team/demo/pull/{number}")
+            verify("gate", sha, "--number", str(number), "--authorize", pr=pr)
+            return pr
+
+        self.sha = self.git("rev-parse", "HEAD")
+        landed = self.git("rev-parse", "other")
+        with ThreadPoolExecutor(2) as pool:
+            first = pool.submit(ready, verify_other, Path(claim["directory"]) / "CHECKS.md", landed, 3, ["other"])
+            second = pool.submit(ready, self.verify, self.table, self.sha, 2, [self.repo.name])
+            winner, stale = first.result(), second.result()
+
+        self.git("branch", "-f", "main", landed)
+        verify_other("merged", landed, "--number", "3", "--commit", landed, pr={**winner, "state": "merged"})
+        self.verify("gate", self.sha, "--publish", success=False)
+        self.verify("gate", self.sha, "--number", "2", "--authorize", pr=stale, success=False)
+
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.git("merge", "--no-edit", "main")
+        self.assertEqual(self.git("diff", "--name-only", "--diff-filter=U"), "features")
+        (self.repo / "features").write_text("other\n" + self.repo.name + "\n")
+        self.git("commit", "-qam", "resolve both features")
+        self.sha = self.git("rev-parse", "HEAD")
+        self.base = landed
+        self.verify("candidate", self.sha, "--base-sha", landed, *WRITER, *INDEPENDENT)
+        self.verify("gate", self.sha, "--publish", success=False)
+        current = ready(self.verify, self.table, self.sha, 2, ["other", self.repo.name])
+        self.verify("gate", self.sha, "--number", "2", "--authorize", pr=stale, success=False)
+        self.git("branch", "-f", "main", self.sha)
+        self.verify("merged", self.sha, "--number", "2", "--commit", self.sha, pr={**current, "state": "merged"})
 
     def test_narrow_scope_stops_delivery(self):
         self.record()
@@ -327,7 +385,6 @@ class VerificationTest(TicketFixture):
         for bad in (pr, {**merged, "headSha": "old"}, {**merged, "mergeCommitSha": "bad"}):
             self.verify(*action, pr=bad, success=False)
         self.verify(*action, pr=merged)
-        self.assertEqual(self.queue("status")["queue"], [])
         self.verify("gate", self.sha, "--post", success=False)
         confirm = ("confirm", self.sha, self.sha)
         self.verify(*confirm, "acceptance", "A1", "PASS", "premature", success=False)
@@ -350,7 +407,7 @@ class VerificationTest(TicketFixture):
         self.git("branch", "-f", "main", head)
         merged = {**self.request(), "state": "merged"}
         self.verify("merged", self.sha, "--commit", head, "--number", "2", pr=merged, success=False)
-        self.assertTrue(self.queue("status")["ready"])
+        self.verify("gate", self.sha, "--post", success=False)
         self.verify("merged", self.sha, "--commit", self.sha, "--number", "2", pr=merged)
         self.verify("gate", self.sha, "--post")
         self.verify("gate", self.sha, "--close", success=False)
@@ -366,7 +423,7 @@ class VerificationTest(TicketFixture):
         self.verify(*args, pr=pr)
         self.git("commit", "-qm", "next landing", "--allow-empty")
         self.verify(*args, pr=pr)
-        self.assertEqual(self.queue("status")["head"], self.git("rev-parse", "HEAD"))
+        self.assertEqual(json.loads((self.directory / "PROOF.json").read_text())["merged"], commit)
         self.verify("gate", self.sha, "--post")
 
     def test_detached_runner_cleanup_failure_invalidates_receipt(self):

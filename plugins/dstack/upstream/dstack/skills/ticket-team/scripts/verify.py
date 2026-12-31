@@ -15,7 +15,6 @@ import xml.etree.ElementTree as ET
 sys.dont_write_bytecode = True
 import resources
 import work
-from schedule import require_turn, schedule
 from ticket import forge_ref, history_entry, locked, read_json, write_atomic
 
 
@@ -163,9 +162,12 @@ def merge_target(pr, number, run, proof):
             pr["repository"].casefold() in (repo, repo.split("/", 1)[1]) and
             pr["baseBranch"] == proof["base"] and pr["headSha"] == sha,
             "Wrong repository, request, base or head")
+    require(pr["state"] == "open" and pr["isDraft"] is False, "Expected an open, non-draft request")
     behind = pr.get("behindBy")
-    require(behind is None or (type(behind) is int and behind == 0), "Candidate is behind its target")
-    require(pr["state"] == "open" and pr["isDraft"] is False and pr["mergeability"] == "mergeable" and
+    require(behind is None or (type(behind) is int and behind >= 0), "Invalid target distance")
+    require(pr["mergeability"] != "conflicting" and not behind,
+            "Candidate is behind or conflicting. Integrate the live target, resolve conflicts and verify again.")
+    require(pr["mergeability"] == "mergeable" and
             pr["unresolvedThreads"] == 0 and not pr.get("unresolvedThreadsTruncated"),
             "Request is not ready or review threads are unresolved or incomplete")
     summary, checks = pr["checks"], pr["checkRuns"]
@@ -270,16 +272,17 @@ def register(path, proof, args):
     require(len({r["thread"] for r in reviewers}) == len(reviewers), "Duplicate reviewer thread")
     independent(writers, reviewers, args.same_family_reason)
     reviewers.sort(key=lambda r: r["thread"])
-    if proof["delivery"] == "local" and args.base_sha:
-        contains(args.base_sha, args.sha)
     values = dict(sha=args.sha, base_sha=args.base_sha, writers=writers,
                   reviewers=reviewers, exception=args.same_family_reason)
+    # Another ticket can land even when this registration is a replay.
+    if proof["delivery"] != "local":
+        fresh_base({**proof, **values})
+    elif args.base_sha:
+        contains(args.base_sha, args.sha)
     if all(proof.get(k) == v for k, v in values.items()):
         return
     updated = {k: v for k, v in proof.items() if k not in ("submissions", "authorization")}
     updated.update(**values, results={}, round=uuid.uuid4().hex)
-    if proof["delivery"] != "local":
-        fresh_base(updated)
     replace_round(path, proof if proof.get("sha") else None, updated)
 
 
@@ -354,7 +357,8 @@ def remote_tip(proof):
 
 def fresh_base(proof, pr=None):
     base = proof["base_sha"]
-    require(full_sha(base) and remote_tip(proof) == base, "Target changed or unknown. Rebase and verify again.")
+    require(full_sha(base), "Register the full target SHA before publication.")
+    require(remote_tip(proof) == base, "Target changed. Integrate the live target and verify again.")
     if pr is not None:
         for name in ("baseSha", "baseCommitSha"):
             require(pr.get(name, base) == base, "Forge and verified target differ")
@@ -388,7 +392,6 @@ def merged(path, proof, run, args):
     if not proof.get("merged"):
         proof.update(merged=args.commit, evidence={"post": {}, "acceptance": {}})
         save(path, proof)
-    schedule(path.parent, run, proof["base"], "merged", head=tip)
 
 
 def post_gate(proof, close=False):
@@ -428,8 +431,6 @@ def update(args, result=None, receipt=None, resume=False):
         if not after:
             require(not proof.get("merged"), "Candidate already merged. Use the post-merge gates.")
             require_head(args.sha)
-            if proof["delivery"] == "merge":
-                require_turn(directory, run, proof["base"])
         if args.action == "candidate":
             register(path, proof, args)
             return
