@@ -96,6 +96,168 @@ class VerificationTest(TicketFixture):
                     unresolvedThreads=0, checks=dict(passed=2, pending=0, failed=[]),
                     checkRuns=[dict(name="unit", status="success"), dict(name="build", status="success")])
 
+    def commit_file(self, name):
+        path = self.repo / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("changed")
+        self.git("add", "--", name)
+        self.git("commit", "-qm", "change " + name)
+        return self.git("rev-parse", "HEAD")
+
+    def scoped_ticket(self):
+        self.start_branch()
+        self.sha = self.commit_file("src/retry.py")
+        self.plan += ("--delivery", "merge")
+        self.verify(*self.plan, "--related", "src", "--related", "value")
+        self.verify("candidate", self.sha, "--base-sha", self.base, *WRITER, *INDEPENDENT)
+        self.record()
+
+    def advance_main(self, name):
+        self.git("checkout", "-q", "main")
+        tip = self.commit_file(name)
+        self.git("checkout", "-q", "feature")
+        return tip
+
+    def test_unrelated_target_advance_keeps_checks_and_verifies_the_combined_squash(self):
+        self.scoped_ticket()
+        original = self.table.read_bytes()
+        tip = self.advance_main("src-other/notes.txt")
+        pr = dict(self.request(), behindBy=1, baseSha=tip)
+        self.verify("gate", self.sha, "--publish")
+        target = self.verify("gate", self.sha, "--number", "2", "--authorize", pr=pr)
+        self.assertEqual(json.loads(target)["expectedHeadSha"], self.sha)
+        self.assertEqual(self.table.read_bytes(), original)
+        self.git("checkout", "-q", "main")
+        self.git("merge", "-q", "--squash", "feature")
+        self.git("commit", "-qm", "squash")
+        landed = self.git("rev-parse", "HEAD")
+        self.verify("merged", self.sha, "--number", "2", "--commit", landed, pr={**pr, "state": "merged"})
+        self.verify("gate", self.sha, "--post")
+
+    def test_required_branch_update_reuses_original_receipts_but_not_merge_permission(self):
+        self.scoped_ticket()
+        old, table = self.sha, self.table.read_text()
+        self.verify("gate", old, "--number", "2", "--authorize", pr=self.request())
+        tip = self.advance_main("docs/guide.md")
+        self.git("rebase", "-q", "main")
+        self.sha = self.git("rev-parse", "HEAD")
+        self.verify("candidate", self.sha, "--base-sha", tip, *WRITER, *INDEPENDENT)
+        self.verify("gate", self.sha, "--publish")
+        self.assertEqual(self.table.read_text(), table)
+        self.table.write_text(table.replace(old, self.sha))
+        self.verify("gate", self.sha, success=False)
+        self.table.write_text(table)
+        pr = self.request()
+        error = self.verify("merged", self.sha, "--number", "2", "--commit", self.sha,
+                            pr={**pr, "state": "merged"}, success=False)
+        self.assertIn("Unconfirmed merge", error)
+        self.verify("gate", self.sha, "--number", "2", pr={**pr, "headSha": old}, success=False)
+        self.verify("gate", self.sha, "--number", "2", "--authorize", pr=pr)
+        self.execute("review", "raise SystemExit(7); ", success=False)
+        self.verify("gate", self.sha, success=False)
+
+    def test_related_target_changes_invalidate_checks_before_and_after_integration(self):
+        self.scoped_ticket()
+        for path in (".github/workflows/test.yml", "package-lock.json", "value", "src/new dependency.py"):
+            with self.subTest(path=path):
+                self.git("branch", "-f", "main", self.base)
+                tip = self.advance_main(path)
+                self.verify("gate", self.sha, "--publish", success=False)
+                self.verify("gate", self.sha, "--number", "2", pr=self.request(), success=False)
+        self.git("merge", "-q", "--no-edit", "main")
+        self.sha = self.git("rev-parse", "HEAD")
+        self.verify("candidate", self.sha, "--base-sha", tip, *WRITER, *INDEPENDENT)
+        self.verify("gate", self.sha, success=False)
+        self.record()
+        self.verify("gate", self.sha, "--publish")
+
+    def test_scope_covers_rename_source_and_cannot_exclude_ticket_files(self):
+        self.scoped_ticket()
+        self.git("checkout", "-q", "main")
+        self.git("mv", "value", "notes")
+        self.git("commit", "-qm", "move dependency")
+        self.git("checkout", "-q", "feature")
+        self.verify("gate", self.sha, "--publish", success=False)
+        self.git("branch", "-f", "main", self.base)
+        self.verify(*self.plan, "--related", "value")
+        self.verify("candidate", self.sha, "--base-sha", self.base, *WRITER, *INDEPENDENT)
+        self.verify("gate", self.sha, success=False)
+        self.record()
+        self.advance_main("src/retry.py")
+        self.verify("gate", self.sha, "--publish", success=False)
+
+    def test_unscoped_or_unknown_inputs_cannot_skip_verification(self):
+        self.prepare_merge()
+        for name in ("", "../src", "./src", "src//lib", "/abs", "src/*.py", ":(exclude)src"):
+            self.verify(*self.plan, "--delivery", "merge", "--related", name, success=False)
+        self.advance_main("docs/readme")
+        self.verify("gate", self.sha, "--publish", success=False)
+        self.git("branch", "-f", "main", self.base)
+        self.verify(*self.plan, "--delivery", "merge", "--related", "misspelled-input")
+        self.verify("candidate", self.sha, "--base-sha", self.base, *WRITER, *INDEPENDENT)
+        self.record()
+        self.advance_main("docs/another")
+        self.verify("gate", self.sha, "--publish", success=False)
+
+    def test_integration_with_an_extra_edit_requires_fresh_checks(self):
+        self.scoped_ticket()
+        tip = self.advance_main("docs/faq.md")
+        self.git("merge", "-q", "--no-edit", "main")
+        self.sha = self.commit_file("unreviewed")
+        self.verify("candidate", self.sha, "--base-sha", tip, *WRITER, *INDEPENDENT)
+        self.verify("gate", self.sha, success=False)
+
+    def test_scoped_advance_requires_current_ci_and_exact_authorized_tree(self):
+        self.scoped_ticket()
+        tip = self.advance_main("docs/guide")
+        pr = dict(self.request(), behindBy=1, baseSha=tip)
+        live = ("gate", self.sha, "--number", "2", "--authorize")
+        for changes in (dict(behindBy=0), dict(baseSha=self.base), dict(mergeability="conflicting"),
+                        dict(unresolvedThreads=1), dict(checks={**pr["checks"], "pending": 1})):
+            self.verify(*live, pr={**pr, **changes}, success=False)
+        self.verify(*live, pr=pr)
+        self.git("checkout", "-q", "main")
+        self.git("merge", "-q", "--squash", "feature")
+        landed = self.commit_file("extra")
+        error = self.verify("merged", self.sha, "--number", "2", "--commit", landed,
+                            pr={**pr, "state": "merged", "mergeCommitSha": landed}, success=False)
+        self.assertIn("Merged tree differs", error)
+
+    def test_multiple_advances_use_the_full_range_and_require_the_original_roster(self):
+        self.scoped_ticket()
+        self.advance_main("docs/one")
+        self.verify("gate", self.sha, "--publish")
+        tip = self.advance_main("examples/two")
+        self.verify("gate", self.sha, "--number", "2", pr=dict(self.request(), behindBy=2))
+        self.git("merge", "-q", "--no-edit", "main")
+        self.sha = self.git("rev-parse", "HEAD")
+        self.verify("candidate", self.sha, "--base-sha", tip, *WRITER,
+                    "--verify-with", "other", "provider", "gemini-4", "gemini")
+        self.verify("gate", self.sha, success=False)
+
+    def test_failed_evidence_cannot_be_reused_after_an_unrelated_update(self):
+        self.scoped_ticket()
+        self.execute("review", "raise SystemExit(1); ", success=False)
+        tip = self.advance_main("docs/notes")
+        self.git("merge", "-q", "--no-edit", "main")
+        self.sha = self.git("rev-parse", "HEAD")
+        self.verify("candidate", self.sha, "--base-sha", tip, *WRITER, *INDEPENDENT)
+        self.verify("gate", self.sha, success=False)
+
+    def test_new_target_objects_must_be_fetched_before_reuse(self):
+        self.scoped_ticket()
+        remote = self.repo.parent / "upstream"
+        self.git("clone", "-q", "-b", "main", str(self.repo), str(remote))
+        for key in ("user.email", "user.name"):
+            self.git("-C", str(remote), "config", key, self.git("config", key))
+        (remote / "notes").touch()
+        self.git("-C", str(remote), "add", "notes")
+        self.git("-C", str(remote), "commit", "-qm", "advance remote")
+        self.env.update(UPSTREAM=str(remote), GIT_SSH_COMMAND="sh -c 'exec git-upload-pack \"$UPSTREAM\"'")
+        self.assertIn("Fetch the live target", self.verify("gate", self.sha, "--publish", success=False))
+        self.git("fetch", "-q", "origin", "main")
+        self.verify("gate", self.sha, "--publish")
+
     def test_only_committed_inputs_and_real_runs_can_pass(self):
         self.write_checks(f"{self.sha} fake done", f"PASS {self.sha} fake read value")
         self.verify("gate", self.sha, success=False)
