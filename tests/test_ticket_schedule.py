@@ -45,7 +45,7 @@ class ParallelTicketTest(TicketFixture):
         subprocess.run([sys.executable, str(SCRIPT), issue, task, "0", task, "working", "New peer"],
                        env=self.envs[issue], check=True, capture_output=True)
 
-    def test_simultaneous_tickets_share_worker_capacity_and_replays_keep_the_destination(self):
+    def test_simultaneous_tickets_balance_workers_without_capping_assignments(self):
         candidates = [worker("big", cpu=1.9), worker("small", cpu=1)]
         self.claim("a")
         self.claim("b", self.other)
@@ -55,7 +55,8 @@ class ParallelTicketTest(TicketFixture):
             routes = [a.result(), b.result()]
         self.assertEqual({p["target"]["environmentId"] for p in routes}, {"big", "small"})
         self.claim("c")
-        self.assertIsNone(self.placement("c", *candidates)["target"])
+        self.assertEqual(self.placement("c", *candidates)["target"],
+                         dict(environmentId="big", projectId="big-project"))
         replay = self.placement("a", worker("new"))
         self.assertEqual(replay, dict(routes[0], replay=True))
         self.update("a", "1", "a", "open", "Launch failed before starting")
@@ -64,7 +65,7 @@ class ParallelTicketTest(TicketFixture):
         self.assertNotEqual(retry["clientRequestId"], replay["clientRequestId"])
         self.assertEqual(retry["target"], replay["target"])
 
-    def test_waiting_peer_holds_its_slot_until_retirement_or_completion(self):
+    def test_waiting_peer_counts_for_balancing_until_retirement(self):
         options = [worker("a", memory=2), worker("b", disk=1, cpu=2)]
         for task in ("first", "second", "third", "fourth", "fifth"):
             self.claim(task)
@@ -72,30 +73,27 @@ class ParallelTicketTest(TicketFixture):
         self.assertEqual(self.placement("second", *options)["target"]["environmentId"], "b")
         self.update("second", "1", "second", "waiting", "External event")
         self.assertEqual(self.placement("third", *options)["target"]["environmentId"], "a")
-        self.assertIsNone(self.placement("fourth", *options)["target"])
+        self.assertEqual(self.placement("fourth", *options)["target"]["environmentId"], "b")
         self.update("second", "2", "second", "working", "Resumed")
-        self.assertIsNone(self.placement("fifth", *options)["target"])
         self.update("--retire", "second", "second=3")
-        self.claim("sixth")
-        self.assertEqual(self.placement("sixth", *options)["target"]["environmentId"], "b")
+        self.assertEqual(self.placement("fifth", *options)["target"]["environmentId"], "b")
 
-    def test_idle_peer_reacquires_its_original_machine_before_reuse(self):
-        machine = worker("a", cpu=1)
+    def test_idle_peer_reuses_its_healthy_machine_even_with_other_assignments(self):
+        machine = worker("a", cpu=1, memory=1, disk=1)
         self.claim("first")
         first = self.placement("first", machine)
         self.update("first", "1", "first", "done", "Finished")
         self.claim("second")
         self.assertEqual(self.placement("second", machine)["target"], first["target"])
         self.update("again", "0", "first", "working", "New task")
-        self.placement("again", machine, worker("b"), owner="first", success=False)
-        self.update("second", "1", "second", "done", "Finished")
         self.placement("again", worker("b"), owner="first", success=False)
         route = self.placement("again", machine, worker("b"), owner="first")
         self.assertTrue(route["reuse"])
         self.assertNotEqual(route["clientRequestId"], first["clientRequestId"])
         self.assertEqual(route["target"], first["target"])
         self.claim("third")
-        self.assertIsNone(self.placement("third", machine)["target"])
+        self.assertEqual(self.placement("third", machine)["target"], first["target"])
+        self.update("second", "1", "second", "done", "Finished")
         self.update("again", "1", "first", "done", "Finished")
         self.update("third", "1", "third", "done", "Finished")
         self.update("--release")
@@ -111,7 +109,7 @@ class ParallelTicketTest(TicketFixture):
         pool.write_bytes(before)
         self.update("--status", "--blind")
         self.claim("next", self.other)
-        route = self.placement("next", machine, issue=self.other)
+        route = self.placement("next", machine, worker("b", cpu=1, memory=1), issue=self.other)
         self.assertEqual(route["target"]["environmentId"], "a")
 
     def test_placement_requires_a_current_claim_attempt_and_valid_repository_inventory(self):
@@ -153,23 +151,34 @@ class ParallelTicketTest(TicketFixture):
         self.assertEqual(proc.stdout.readline().strip(), "started")
         return proc
 
-    def test_two_tickets_can_use_the_default_build_slots_together(self):
-        first = self.running("build")
-        self.job(self.other, "--resource", "build", "--wait", "2", "--", "true")
-        self.assertIsNone(first.poll())
+    def test_build_service_and_browser_can_run_together_across_tickets(self):
+        build = self.running("build")
+        service = self.running("service")
+        self.job(self.other, "--resource", "browser", "--wait", "2", "--", "true")
+        self.assertIsNone(build.poll())
+        self.assertIsNone(service.poll())
 
-    def test_machine_budget_applies_across_tickets_and_benchmarks_are_exclusive(self):
-        self.job(ISSUE, "--", "true")
-        self.job(ISSUE, "--set-slots", "1")
+    def test_existing_slot_setting_no_longer_limits_jobs(self):
+        slots = self.directory.parent / "capacity" / "slots"
+        slots.parent.mkdir(exist_ok=True)
+        slots.write_text("1\n")
+        service = self.running("service")
+        self.job(self.other, "--wait", "2", "--", "true")
+        self.assertIsNone(service.poll())
+        self.assertEqual(slots.read_text(), "1\n")
+
+    def test_benchmarks_are_exclusive_across_tickets(self):
         one = self.running("service")
         self.job(self.other, "--resource", "light", "--", "true")
-        self.job(self.other, "--resource", "browser", "--wait", "1", "--", "true", success=False)
-        self.job(self.other, "--resource", "benchmark", "--wait", "1", "--", "true", success=False)
+        blocked = self.job(self.other, "--resource", "benchmark", "--wait", "1", "--", "true", success=False)
+        self.assertIn("SIGALRM", blocked)
         one.terminate()
         one.communicate(timeout=8)
         self.job(self.other, "--resource", "build", "--", "true")
         bench = self.running("benchmark")
-        self.job(self.other, "--resource", "light", "--wait", "1", "--", "true", success=False)
+        for resource in ("light", "build", "benchmark"):
+            blocked = self.job(self.other, "--resource", resource, "--wait", "1", "--", "true", success=False)
+            self.assertIn("SIGALRM", blocked)
         bench.terminate()
         bench.communicate(timeout=8)
         self.job(self.other, "--resource", "service", "--", "true")

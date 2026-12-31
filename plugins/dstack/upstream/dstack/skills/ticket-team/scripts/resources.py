@@ -1,4 +1,4 @@
-"""Share host capacity and bound the lifetime of a ticket command and its fixtures."""
+"""Isolate benchmarks and bound the lifetime of a ticket command and its fixtures."""
 
 import argparse
 from contextlib import contextmanager, ExitStack
@@ -12,7 +12,7 @@ import time
 import uuid
 
 sys.dont_write_bytecode = True
-from ticket import locked, write_atomic
+from ticket import locked
 
 
 def options(parser):
@@ -48,30 +48,12 @@ def capacity(args):
         # A waiting benchmark bars later entrants. The kernel releases locks on exit.
         admission = handle("admission")
         fcntl.flock(admission, fcntl.LOCK_EX)
-        exclusive = args.resource == "benchmark" or getattr(args, "set_slots", None) is not None
-        fcntl.flock(handle("jobs"), fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH)
-        slots = root / "slots"
-        if not exclusive and args.resource != "light":
-            count = int(slots.read_text()) if slots.exists() else 2
-            if not 1 <= count <= 128:
-                raise ValueError("Invalid host slot count")
-            pool = [handle(str(i)) for i in range(count)]
-            while True:
-                for fd in pool:
-                    try:
-                        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                        break
-                    except BlockingIOError:
-                        continue
-                else:
-                    time.sleep(.1)
-                    continue
-                break
+        fcntl.flock(handle("jobs"), fcntl.LOCK_EX if args.resource == "benchmark" else fcntl.LOCK_SH)
         signal.alarm(0)
         fcntl.flock(admission, fcntl.LOCK_UN)
         with locked(args.ticket):
             pass  # A queued job must still belong to this attempt.
-        yield slots
+        yield
 
 
 def stop_group(child):
@@ -131,25 +113,18 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("ticket")
     options(parser)
-    parser.add_argument("--set-slots", type=int, help="Operator only. Configure the shared host when idle.")
     argv = sys.argv[1:]
     split = argv.index("--") if "--" in argv else len(argv)
     args = parser.parse_args(argv[:split])
-    command = argv[split:]
-    if args.set_slots is not None:
-        if command or not 1 <= args.set_slots <= 128:
-            parser.error("Use --set-slots N alone, with 1 to 128 slots")
-    elif len(command) < 2 or command[0] != "--":
+    command = argv[split + 1:]
+    if not command:
         parser.error("Provide -- followed by a command")
     try:
-        with capacity(args) as slots:
-            if args.set_slots is not None:
-                write_atomic(slots, str(args.set_slots) + "\n")
-            else:
-                env = dict(os.environ)
-                for name in ("DSTACK_ATTEMPT", "DSTACK_TICKET_HOST"):
-                    env.pop(name, None)
-                sys.exit(run_job(args, command[1:], Path.cwd(), env))
+        with capacity(args):
+            env = dict(os.environ)
+            for name in ("DSTACK_ATTEMPT", "DSTACK_TICKET_HOST"):
+                env.pop(name, None)
+            sys.exit(run_job(args, command, Path.cwd(), env))
     except (ValueError, OSError, subprocess.TimeoutExpired) as error:
         parser.exit(1, f"resources.py: {error}\n")
 
