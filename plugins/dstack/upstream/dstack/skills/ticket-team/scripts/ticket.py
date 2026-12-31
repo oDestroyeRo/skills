@@ -13,6 +13,10 @@ from urllib.parse import urlsplit
 import uuid
 
 
+# Unversioned attempts may still hold a turn or a CI claim in the old scheduler.
+RUN_VERSION = 2
+
+
 def host_id():
     return f"{socket.gethostname().lower()}:{Path.home().resolve()}"
 
@@ -89,7 +93,7 @@ def locked(issue, *, require_attempt=True):
                                 or not run["attempt"]
                                 or type(run["limit"]) is not int or run["limit"] < 1):
             raise ValueError("Inconsistent ticket attempt")
-        if require_attempt and run and "owner" in run:
+        if require_attempt and run and (run.get("version") != RUN_VERSION or "owner" in run):
             raise ValueError("Finish and release this attempt with its original plugin version first")
         if require_attempt and (not run or run["attempt"] != os.environ.get("DSTACK_ATTEMPT")):
             raise ValueError("Missing or stale ticket attempt. Check --inspect and confirm the handoff.")

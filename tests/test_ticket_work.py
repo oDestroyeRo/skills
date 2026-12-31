@@ -335,10 +335,20 @@ class TicketWorkTest(TicketFixture):
 
     def test_active_legacy_attempt_is_inspectable_but_cannot_mix_versions(self):
         path = self.directory / "RUN.json"
-        run = dict(json.loads(path.read_text()), owner="old")
-        path.write_text(json.dumps(run))
-        self.assertEqual(json.loads(self.update("--inspect"))["run"], run)
-        self.update("--start", "--limit", "2", success=False)
-        self.update("--release", success=False)
-        self.update("new", "0", "peer", "working", "Try", success=False)
-        self.assertEqual(json.loads(path.read_text()), run)
+        old = json.loads(path.read_text())
+        old.pop("version")
+        for run in (old, dict(old, owner="old")):
+            path.write_text(json.dumps(run))
+            self.assertEqual(json.loads(self.update("--inspect"))["run"], run)
+            self.update("--start", "--limit", "2", success=False)
+            self.assertIn("original plugin version", self.update("--release", success=False))
+            self.update("new", "0", "peer", "working", "Try", success=False)
+            self.assertEqual(json.loads(path.read_text()), run)
+
+    def test_release_is_independent_of_legacy_target_records(self):
+        targets = self.directory.parent / "targets"
+        targets.mkdir()
+        unrelated = targets / "other.json"
+        unrelated.write_text("interrupted write")
+        self.update("--release")
+        self.assertEqual(unrelated.read_text(), "interrupted write")
