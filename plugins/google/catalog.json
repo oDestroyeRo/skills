@@ -217,6 +217,13 @@
     "native_name": "agent-platform-rag-engine-management"
   },
   {
+    "name": "google-agent-platform-semantic-governance",
+    "source": "google",
+    "upstream_name": "agent-platform-semantic-governance",
+    "path": "skills/cloud/agent-platform-semantic-governance/SKILL.md",
+    "native_name": "agent-platform-semantic-governance"
+  },
+  {
     "name": "google-agent-platform-skill-registry",
     "source": "google",
     "upstream_name": "agent-platform-skill-registry",
