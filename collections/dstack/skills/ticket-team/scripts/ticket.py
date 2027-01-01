@@ -13,8 +13,8 @@ from urllib.parse import urlsplit
 import uuid
 
 
-# Unversioned attempts may still hold a turn or a CI claim in the old scheduler.
-RUN_VERSION = 2
+# Earlier runners used host-wide worker records and job locks. Keep their attempts separate.
+RUN_VERSION = 3
 
 
 def host_id():

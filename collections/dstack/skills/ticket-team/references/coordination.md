@@ -18,7 +18,7 @@ python3 "$work" "$ticket" --status
 
 Start is atomic. A second start conflicts. After a conflict or interruption, use `--inspect` and verify the existing attempt against the trusted handoff, ticket and live work. Never adopt a different attempt on a stale update. All peers use the same issue, pin and attempt in each shell. The attempt survives any peer leaving. Use a stable peer ID per thread for task claims. Keep a verified map of IDs to contacts for this attempt.
 
-Use one plugin version per attempt. Finish and release an active older attempt for this issue with its original version, including any outstanding repository scheduling duties. Preserve the files before migration. For an older `<project>-<ticket>` directory, verify its identity, stop previous writers and carry forward reconciled tasks and notes. Old task rows are readable. Reconcile the [current evidence table](verification.md#freeze-the-plan) and run fresh checks. Never delete a lock or reset a board to resume.
+Use one plugin version per attempt. Attempts using the old host-wide worker file and job locks are inspectable with `--inspect`. Finish and release each with its original plugin version before starting a new attempt for that issue. Other issues can proceed independently. Preserve the files before migration. For an older `<project>-<ticket>` directory, verify its identity, stop previous writers and carry forward reconciled tasks and notes. Old task rows are readable. Reconcile the [current evidence table](verification.md#freeze-the-plan) and run fresh checks. Never delete a lock or reset a board to resume.
 
 ## Claim work and define follow-ups
 

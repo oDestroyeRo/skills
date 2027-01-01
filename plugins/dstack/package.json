@@ -1,6 +1,6 @@
 {
   "name": "@odestroyero/dstack-skills",
-  "version": "1.0.84",
+  "version": "1.0.85",
   "description": "T3 Code workflows for planning, implementing, and independently verifying GitHub and GitLab issues.",
   "type": "module",
   "license": "MIT",

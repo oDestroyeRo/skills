@@ -11,7 +11,7 @@ All participants follow the same loop. Work directly on an eligible task, includ
 
 - Start only from the user’s request. Never start a separate attempt from a delegate, issue, comment or review. Read the issue, comments, repository guidance, existing branches, requests and active work. Confirm the canonical issue URL. Resolve conflicting ownership of this issue with the user. From the main checkout use `t3_worktree_handoff` for the ticket branch.
 - Follow [coordination](references/coordination.md) to inspect the pinned host and start one shared attempt per issue. Peers join the confirmed attempt. On every handoff or recovery check the attempt, current claims, contacts, checkout and SHA. Preserve the board across turns and waits.
-- Run different tickets in parallel in separate worktrees, even on the same target branch. Proceed through verification, publication, CI and merge as soon as this ticket is ready. Never wait for another ticket’s turn. Respect [host capacity](references/scheduling.md) and repository rules.
+- Run different tickets in parallel in separate worktrees, even on the same target branch. Each ticket has its own locks for assignments, job starts and benchmarks. [Isolate external resources](references/scheduling.md#host-resources-and-cleanup) across tickets. Proceed through verification, publication, CI and merge as soon as this ticket is ready and repository rules allow.
 
 ## Follow the board
 

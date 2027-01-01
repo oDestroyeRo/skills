@@ -1,4 +1,4 @@
-"""Isolate benchmarks and bound the lifetime of a ticket command and its fixtures."""
+"""Isolate benchmarks within one ticket and bound the lifetime of each job and its fixtures."""
 
 import argparse
 from contextlib import contextmanager, ExitStack
@@ -31,24 +31,23 @@ def interrupt(signum, frame):
 def capacity(args):
     if min(args.timeout, args.wait) < 1:
         raise ValueError("Timeout and admission wait must be positive")
-    with locked(args.ticket) as (directory, _):
-        root = directory.parent / "capacity"
-        root.mkdir(mode=0o700, exist_ok=True)
-
     with ExitStack() as stack:
-        def handle(name):
-            fd = os.open(root / name, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+        def handle(path):
+            fd = os.open(path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
             stack.callback(os.close, fd)
             return fd
+
+        with locked(args.ticket) as (directory, _):
+            admission = handle(directory / "admission")
+            jobs = handle(directory / "jobs")
 
         for signum in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT, signal.SIGALRM):
             stack.callback(signal.signal, signum, signal.signal(signum, interrupt))
         signal.alarm(args.wait)
         stack.callback(signal.alarm, 0)
-        # A waiting benchmark bars later entrants. The kernel releases locks on exit.
-        admission = handle("admission")
+        # Wait outside the board lock. A queued benchmark holds up only this ticket.
         fcntl.flock(admission, fcntl.LOCK_EX)
-        fcntl.flock(handle("jobs"), fcntl.LOCK_EX if args.resource == "benchmark" else fcntl.LOCK_SH)
+        fcntl.flock(jobs, fcntl.LOCK_EX if args.resource == "benchmark" else fcntl.LOCK_SH)
         signal.alarm(0)
         fcntl.flock(admission, fcntl.LOCK_UN)
         with locked(args.ticket):

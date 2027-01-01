@@ -588,6 +588,21 @@ class VerificationTest(TicketFixture):
         self.assertEqual(json.loads((self.directory / "PROOF.json").read_text())["merged"], commit)
         self.verify("gate", self.sha, "--post")
 
+    def test_detached_verification_can_run_during_another_tickets_benchmark(self):
+        other = ISSUE[:-1] + "2"
+        attempt = json.loads(self.update("--start", "--limit", "1", ticket=other))["run"]["attempt"]
+        cmd = [sys.executable, str(SCRIPT.with_name("resources.py")), other, "--resource", "benchmark",
+               "--timeout", "12", "--", sys.executable, "-c", "print('ready', flush=True); input()"]
+        with subprocess.Popen(cmd, env=dict(self.env, DSTACK_ATTEMPT=attempt), cwd=self.repo,
+                              stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as bench:
+            try:
+                self.assertEqual(bench.stdout.readline().strip(), "ready")
+                self.verify("run", self.sha, "--resource", "benchmark", "--wait", "1", "build", "C2", "--", "true")
+                self.assertIsNone(bench.poll())
+            finally:
+                bench.communicate("stop\n", timeout=8)
+        self.assertEqual(bench.returncode, 0)
+
     def test_detached_runner_cleanup_failure_invalidates_receipt(self):
         self.record()
         error = self.verify("run", self.sha, "--resource", "service", "--cleanup", "false",
