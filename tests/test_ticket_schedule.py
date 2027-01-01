@@ -1,5 +1,7 @@
 from concurrent.futures import ThreadPoolExecutor
+import fcntl
 import json
+import os
 import signal
 import subprocess
 import sys
@@ -43,22 +45,74 @@ class ParallelTicketTest(TicketFixture):
 
     def claim(self, task, issue=ISSUE):
         subprocess.run([sys.executable, str(SCRIPT), issue, task, "0", task, "working", "New peer"],
-                       env=self.envs[issue], check=True, capture_output=True)
+                       env=self.envs[issue], check=True, capture_output=True, timeout=10)
 
-    def test_simultaneous_tickets_balance_workers_without_capping_assignments(self):
+    def test_other_ticket_and_legacy_host_locks_cannot_block_placement_or_jobs(self):
+        self.claim("first")
+        self.claim("second", self.other)
+        self.placement("first", worker("a"))
+        legacy = self.directory.parent / "capacity"
+        legacy.mkdir(exist_ok=True)
+        for directory in (self.directory, legacy):
+            fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)
+            self.addCleanup(os.close, fd)
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            for name in ("admission", "jobs"):
+                file = (directory / name).open("a")
+                self.addCleanup(file.close)
+                fcntl.flock(file, fcntl.LOCK_EX)
+        route = self.placement("second", worker("a"), worker("b"), issue=self.other)
+        self.assertEqual(route["target"]["environmentId"], "b")
+        self.job(self.other, "--resource", "benchmark", "--wait", "1", "--", "true")
+
+    def test_simultaneous_tickets_keep_distinct_placements_for_the_same_peer_id(self):
+        self.claim("peer")
+        self.claim("peer", self.other)
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            a = pool.submit(self.placement, "peer", worker("left"))
+            b = pool.submit(self.placement, "peer", worker("right"), issue=self.other)
+            first, second = a.result(), b.result()
+        self.assertNotEqual(first["clientRequestId"], second["clientRequestId"])
+        self.assertEqual(self.placement("peer"), dict(first, replay=True))
+        self.update("peer", "1", "peer", "done", "Finished")
+        self.update("--release")
+        self.assertEqual(self.placement("peer", issue=self.other), dict(second, replay=True))
+
+    def test_concurrent_placement_of_one_claim_replays_one_launch(self):
+        self.claim("peer")
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            launches = [pool.submit(self.placement, "peer", worker(name)) for name in ("a", "b")]
+        first, replay = sorted((job.result() for job in launches), key=lambda route: route["replay"])
+        self.assertFalse(first["replay"])
+        self.assertEqual(replay, dict(first, replay=True))
+
+    def test_unreadable_assignments_affect_only_their_own_ticket(self):
+        self.claim("first")
+        self.placement("first", worker("a"))
+        path = self.directory / "WORKERS.json"
+        stale = dict(json.loads(path.read_text()), attempt="previous")
+        for data in (json.dumps(stale), "{}", "incomplete"):
+            path.write_text(data)
+            self.placement("first", worker("a"), success=False)
+            self.assertEqual(path.read_text(), data)
+        self.claim("second", self.other)
+        route = self.placement("second", worker("a"), worker("b"), issue=self.other)
+        self.assertEqual(route["target"]["environmentId"], "a")
+        self.assertEqual(path.read_text(), "incomplete")
+
+    def test_tickets_balance_using_published_assignments_without_capping_workers(self):
         candidates = [worker("big", cpu=1.9), worker("small", cpu=1)]
         self.claim("a")
         self.claim("b", self.other)
-        with ThreadPoolExecutor(max_workers=2) as pool:
-            a = pool.submit(self.placement, "a", *candidates)
-            b = pool.submit(self.placement, "b", *candidates, issue=self.other)
-            routes = [a.result(), b.result()]
-        self.assertEqual({p["target"]["environmentId"] for p in routes}, {"big", "small"})
+        first = self.placement("a", *candidates)
+        second = self.placement("b", *candidates, issue=self.other)
+        self.assertEqual(first["target"]["environmentId"], "big")
+        self.assertEqual(second["target"]["environmentId"], "small")
         self.claim("c")
         self.assertEqual(self.placement("c", *candidates)["target"],
                          dict(environmentId="big", projectId="big-project"))
         replay = self.placement("a", worker("new"))
-        self.assertEqual(replay, dict(routes[0], replay=True))
+        self.assertEqual(replay, dict(first, replay=True))
         self.update("a", "1", "a", "open", "Launch failed before starting")
         self.update("a", "2", "new", "working", "Retry")
         retry = self.placement("a", *candidates, revision=3, owner="new")
@@ -97,16 +151,16 @@ class ParallelTicketTest(TicketFixture):
         self.update("again", "1", "first", "done", "Finished")
         self.update("third", "1", "third", "done", "Finished")
         self.update("--release")
-        self.assertEqual(json.loads((self.directory.parent / "capacity/workers.json").read_text()), {})
+        self.assertFalse((self.directory / "WORKERS.json").exists())
 
-    def test_status_recovers_interruption_between_board_and_capacity_writes(self):
+    def test_status_recovers_interruption_between_board_and_assignment_writes(self):
         self.claim("first")
         machine = worker("a", cpu=1)
         self.placement("first", machine)
-        pool = self.directory.parent / "capacity/workers.json"
-        before = pool.read_bytes()
+        assignments = self.directory / "WORKERS.json"
+        before = assignments.read_bytes()
         self.update("first", "1", "first", "done", "Finished")
-        pool.write_bytes(before)
+        assignments.write_bytes(before)
         self.update("--status", "--blind")
         self.claim("next", self.other)
         route = self.placement("next", machine, worker("b", cpu=1, memory=1), issue=self.other)
@@ -125,7 +179,7 @@ class ParallelTicketTest(TicketFixture):
         self.assertIsNone(self.placement("a")["target"])
         self.update("a", "1", "a", "done", "Finished")
         self.placement("a", worker("ok"), revision=2, success=False)
-        self.assertEqual(json.loads((self.directory.parent / "capacity/workers.json").read_text()), {})
+        self.assertFalse((self.directory / "WORKERS.json").exists())
 
     def start_job(self, issue, *args):
         proc = subprocess.Popen([sys.executable, str(RESOURCES), issue, *args],
@@ -167,21 +221,29 @@ class ParallelTicketTest(TicketFixture):
         self.assertIsNone(service.poll())
         self.assertEqual(slots.read_text(), "1\n")
 
-    def test_benchmarks_are_exclusive_across_tickets(self):
+    def test_benchmark_does_not_block_any_job_on_another_ticket(self):
+        bench = self.running("benchmark")
+        for resource in ("light", "build", "browser", "service", "benchmark"):
+            with self.subTest(resource=resource):
+                self.job(self.other, "--resource", resource, "--wait", "1", "--", "true")
+                self.assertIsNone(bench.poll())
+
+    def test_benchmarks_remain_exclusive_within_their_ticket(self):
         one = self.running("service")
-        self.job(self.other, "--resource", "light", "--", "true")
-        blocked = self.job(self.other, "--resource", "benchmark", "--wait", "1", "--", "true", success=False)
+        self.job(ISSUE, "--resource", "light", "--", "true")
+        self.job(self.other, "--resource", "benchmark", "--wait", "1", "--", "true")
+        blocked = self.job(ISSUE, "--resource", "benchmark", "--wait", "1", "--", "true", success=False)
         self.assertIn("SIGALRM", blocked)
         one.terminate()
         one.communicate(timeout=8)
-        self.job(self.other, "--resource", "build", "--", "true")
+        self.job(ISSUE, "--resource", "build", "--", "true")
         bench = self.running("benchmark")
         for resource in ("light", "build", "benchmark"):
-            blocked = self.job(self.other, "--resource", resource, "--wait", "1", "--", "true", success=False)
+            blocked = self.job(ISSUE, "--resource", resource, "--wait", "1", "--", "true", success=False)
             self.assertIn("SIGALRM", blocked)
         bench.terminate()
         bench.communicate(timeout=8)
-        self.job(self.other, "--resource", "service", "--", "true")
+        self.job(ISSUE, "--resource", "service", "--", "true")
 
     def test_timeout_and_signal_clean_process_groups_and_external_fixtures(self):
         cleanup = self.directory / "cleanup"

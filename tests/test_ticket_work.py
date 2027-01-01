@@ -337,7 +337,7 @@ class TicketWorkTest(TicketFixture):
         path = self.directory / "RUN.json"
         old = json.loads(path.read_text())
         old.pop("version")
-        for run in (old, dict(old, owner="old")):
+        for run in (old, dict(old, owner="old"), dict(old, version=2)):
             path.write_text(json.dumps(run))
             self.assertEqual(json.loads(self.update("--inspect"))["run"], run)
             self.update("--start", "--limit", "2", success=False)

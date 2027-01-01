@@ -23,7 +23,7 @@ Use spare capacity on linked T3 machines by default for independent investigatio
    printf '%s' "$inventory" | python3 "$work" "$ticket" --brief cases p2 2 --place
    ```
 
-   The host checks the claim and balances workers across tickets. It prefers machines with fewer assigned workers, then more free CPU cores, available memory and free disk. There is no worker limit per machine. The ticket's working peer limit and harness limits still apply. Waiting peers count toward load until their last live claim ends. The host keeps each peer's destination until attempt release.
+   The host checks the claim and updates only this ticket's `WORKERS.json` under its board lock. When choosing between machines, it reads other tickets' available assignment counts without locking them. It prefers fewer workers, then more free CPU cores, available memory and free disk. Simultaneous launches can pick the same machine. There is no worker limit per machine. The ticket's working peer limit and harness limits still apply. Waiting peers count toward load until their last live claim ends. The host keeps each peer's destination until attempt release.
 4. **Dispatch the result immediately** from the launching chat. Confirm the returned target against the trusted inventory. Keep the required provider, model and options. Include the redacted `brief`, verified host relay, scope, base SHA and expected result. Use the returned `clientRequestId` and follow T3’s `next`.
 
    | Result | Action |
@@ -42,7 +42,9 @@ Remote workers run ordinary project commands in their own checkout. Confirm the 
 
 Use the [pinned host and attempt](coordination.md) for every call. Set `resources` to the absolute path of [resources.py](../scripts/resources.py).
 
-The verification runner and `resources.py` allow any number of concurrent `build` (default), `service`, `browser` and `light` jobs across tickets. Use `light` for small reads and diagnostics. A waiting `benchmark` blocks new jobs, waits for participating jobs to finish and runs exclusively. Check for unrelated host load independently before timing.
+The verification runner and `resources.py` allow concurrent `build` (default), `service`, `browser` and `light` jobs. Use `light` for small reads and diagnostics. A waiting `benchmark` blocks new jobs **only on its own ticket**. It waits for that ticket’s running jobs and runs alone within the ticket. Other tickets can start any job, including another benchmark. Check machine load before timing and use a dedicated machine if the measurement requires isolation.
+
+Give each job separate ports, temporary paths, databases and container names as applicable. Use `DSTACK_JOB_ID` to distinguish fixtures. A ticket lock cannot prevent two programs from trying to use the same external resource.
 
 ```sh
 python3 "$resources" "$ticket" --resource build --timeout 900 -- make build
