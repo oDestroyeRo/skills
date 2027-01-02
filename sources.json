@@ -160,6 +160,14 @@
         "plugin.json",
         "rules"
       ]
+    },
+    {
+      "id": "vinext",
+      "repository": "https://github.com/cloudflare/vinext.git",
+      "ref": "main",
+      "root": ".",
+      "skill_roots": [".agents/skills"],
+      "include_paths": [".agents/skills/migrate-to-vinext", "LICENSE"]
     }
   ]
 }

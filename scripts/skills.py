@@ -77,7 +77,7 @@ def relative_path(value):
 
 def validate_local_source(root, source):
     name = source["id"]
-    if source.keys() & {"repository", "ref", "root", "exclude_paths", "license_filter"}:
+    if source.keys() & {"repository", "ref", "root", "include_paths", "exclude_paths", "license_filter"}:
         raise SkillError("Local collections cannot use Git source settings: " + name)
     path = relative_path(source["local_path"])
     directory = root / path
@@ -114,6 +114,15 @@ def sources(root=ROOT):
         else:
             for skill_root in source["skill_roots"]:
                 relative_path(skill_root)
+        if "include_paths" in source:
+            if "license_filter" in source:
+                raise SkillError("Cannot combine include_paths and license_filter: " + name)
+            included = source["include_paths"]
+            if not isinstance(included, list) or not included or not all(isinstance(path, str) for path in included):
+                raise SkillError("Expected a nonempty list of included source paths: " + name)
+            for path in included:
+                if relative_path(path) == PurePosixPath("."):
+                    raise SkillError("Expected a file or directory within the source: " + name)
         excluded = source.get("exclude_paths", [])
         if not isinstance(excluded, list) or not all(isinstance(path, str) for path in excluded):
             raise SkillError("Expected a list of excluded source paths: " + name)
@@ -260,7 +269,9 @@ def fetch_source(source, destination, locked_commit=None):
         commit = git("rev-parse", revision, cwd=checkout).decode().strip()
         paths = [] if source["root"] == "." else [source["root"]]
         omitted = []
-        if "license_filter" in source:
+        if "include_paths" in source:
+            paths = [str(relative_path(source["root"]) / path) for path in source["include_paths"]]
+        elif "license_filter" in source:
             paths, omitted = licensed_archive_paths(source, checkout, commit)
         if paths or "license_filter" not in source:
             archive = git("--literal-pathspecs", "archive", "--format=tar", commit, "--", *paths, cwd=checkout)
@@ -283,6 +294,8 @@ def fetch_source(source, destination, locked_commit=None):
             "root": source["root"], "commit": commit, "sha256": tree_hash(destination),
             "exclude_paths": source.get("exclude_paths", []),
         }
+        if "include_paths" in source:
+            saved["include_paths"] = source["include_paths"]
         if "license_filter" in source:
             saved.update({"license_filter": source["license_filter"], "omitted_skills": omitted})
             print("License filter for {} omitted {} skills without approved terms.".format(source["id"], len(omitted)), flush=True)
@@ -485,6 +498,8 @@ def check(check_distribution=True):
         saved = lock["sources"][source["id"]]
         if any(source[key] != saved[key] for key in ("repository", "ref", "root")):
             raise SkillError("Source configuration changed; run sync: " + source["id"])
+        if source.get("include_paths") != saved.get("include_paths"):
+            raise SkillError("Source inclusions changed; run sync: " + source["id"])
         if source.get("exclude_paths", []) != saved.get("exclude_paths", []):
             raise SkillError("Source exclusions changed; run sync: " + source["id"])
         if source.get("license_filter") != saved.get("license_filter"):

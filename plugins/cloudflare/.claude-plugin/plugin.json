@@ -1,6 +1,6 @@
 {
   "name": "cloudflare",
-  "version": "1.0.86",
+  "version": "1.0.87",
   "description": "Community mirror of Cloudflare's Workers, Durable Objects, Agents SDK, and Cloudflare One skills, with upstream updates.",
   "author": {
     "name": "oDestroyeRo",
