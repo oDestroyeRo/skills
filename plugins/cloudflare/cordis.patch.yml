@@ -1,0 +1,3 @@
+- insert:
+    - id: skill-cloudflare
+      name: '@odestroyero/cloudflare-skills/dsh'

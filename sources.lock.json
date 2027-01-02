@@ -151,6 +151,31 @@
         "plugin/tests",
         "tests"
       ]
+    },
+    "cloudflare": {
+      "repository": "https://github.com/cloudflare/skills.git",
+      "ref": "main",
+      "root": ".",
+      "commit": "632f781b4a1f889050af7dbf70e83375135ba1ad",
+      "sha256": "a855d7162d0ea39d52b1c8133b6b273e21db6efe647e275d33e4d0322941b2c4",
+      "exclude_paths": [
+        ".agents",
+        ".antigravity-plugin",
+        ".claude-plugin",
+        ".codex-plugin",
+        ".cursor-plugin",
+        ".github",
+        ".gitignore",
+        ".mcp.json",
+        "CODEOWNERS",
+        "CONTRIBUTING.md",
+        "icon.png",
+        "logo.svg",
+        "mcp.json",
+        "mcp_config.json",
+        "plugin.json",
+        "rules"
+      ]
     }
   }
 }
