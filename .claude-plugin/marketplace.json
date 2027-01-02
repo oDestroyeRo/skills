@@ -4,68 +4,62 @@
     "name": "oDestroyeRo"
   },
   "metadata": {
-    "description": "Matt Pocock, pstack, tstack, dstack, Anthropic, MongoDB, Google, Microsoft PostgreSQL, Cloudflare, and vinext skills for coding agents."
+    "description": "Matt Pocock, pstack, tstack, dstack, Anthropic, MongoDB, Google, Microsoft PostgreSQL, and Cloudflare skills for coding agents."
   },
   "plugins": [
     {
       "name": "mattpocock",
       "source": "./plugins/mattpocock",
       "description": "Matt Pocock engineering and productivity skills, with upstream updates.",
-      "version": "1.0.87"
+      "version": "1.0.88"
     },
     {
       "name": "pstack",
       "source": "./plugins/pstack",
       "description": "pstack engineering workflows and principles, with upstream updates.",
-      "version": "1.0.87"
+      "version": "1.0.88"
     },
     {
       "name": "tstack",
       "source": "./plugins/tstack",
       "description": "Theo Browne's tstack review and pull request workflows, with upstream updates.",
-      "version": "1.0.87"
+      "version": "1.0.88"
     },
     {
       "name": "dstack",
       "source": "./plugins/dstack",
       "description": "T3 Code workflows for planning, implementing, and independently verifying GitHub and GitLab issues.",
-      "version": "1.0.87"
+      "version": "1.0.88"
     },
     {
       "name": "cc",
       "source": "./plugins/cc",
       "description": "Community mirror of Anthropic's redistributable design, development, and productivity skills, with upstream updates.",
-      "version": "1.0.87"
+      "version": "1.0.88"
     },
     {
       "name": "mongodb",
       "source": "./plugins/mongodb",
       "description": "Community mirror of MongoDB's query, schema, search, and Atlas skills, with upstream updates.",
-      "version": "1.0.87"
+      "version": "1.0.88"
     },
     {
       "name": "google",
       "source": "./plugins/google",
       "description": "Community mirror of Google's agent skills for Google products and technologies, with upstream updates.",
-      "version": "1.0.87"
+      "version": "1.0.88"
     },
     {
       "name": "postgres",
       "source": "./plugins/postgres",
       "description": "Community mirror of Microsoft's PostgreSQL best practices and graph skills, with upstream updates.",
-      "version": "1.0.87"
+      "version": "1.0.88"
     },
     {
       "name": "cloudflare",
       "source": "./plugins/cloudflare",
       "description": "Community mirror of Cloudflare's Workers, Durable Objects, Agents SDK, and Cloudflare One skills, with upstream updates.",
-      "version": "1.0.87"
-    },
-    {
-      "name": "vinext",
-      "source": "./plugins/vinext",
-      "description": "Community mirror of Cloudflare's skill for migrating existing Next.js projects to vinext, with upstream updates.",
-      "version": "1.0.87"
+      "version": "1.0.88"
     }
   ]
 }

@@ -2,7 +2,7 @@
   "version": 1,
   "marketplace": "odestroyero-skills",
   "display_name": "Shared Agent Skills",
-  "description": "Matt Pocock, pstack, tstack, dstack, Anthropic, MongoDB, Google, Microsoft PostgreSQL, Cloudflare, and vinext skills for coding agents.",
+  "description": "Matt Pocock, pstack, tstack, dstack, Anthropic, MongoDB, Google, Microsoft PostgreSQL, and Cloudflare skills for coding agents.",
   "author": {
     "name": "oDestroyeRo",
     "url": "https://github.com/oDestroyeRo"
@@ -86,14 +86,6 @@
       "description": "Community mirror of Cloudflare's Workers, Durable Objects, Agents SDK, and Cloudflare One skills, with upstream updates.",
       "license": "SEE LICENSE IN THIRD_PARTY_NOTICES.md",
       "suggested_prompts": ["Use cloudflare-workers-best-practices to review a Cloudflare Worker."]
-    },
-    {
-      "source": "vinext",
-      "name": "vinext",
-      "npm_name": "@odestroyero/vinext-skills",
-      "display_name": "vinext Skills (Community Mirror)",
-      "description": "Community mirror of Cloudflare's skill for migrating existing Next.js projects to vinext, with upstream updates.",
-      "suggested_prompts": ["Use vinext-migrate-to-vinext to check this Next.js app for migration to vinext."]
     }
   ]
 }

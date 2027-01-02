@@ -73,5 +73,3 @@ For Google service integrations, use [Google's marketplace](https://github.com/g
 ## Cloudflare workflows
 
 The community mirror installs skills only. Configure the [Cloudflare MCP server](https://github.com/cloudflare/skills#mcp-servers) separately for live API access. For command-line workflows, use `cf` or `wrangler` as appropriate for the project.
-
-When `cloudflare:nextjs-on-cloudflare` calls for the upstream migration skill, use `vinext:migrate-to-vinext` from the separate `vinext` plugin. Folder installs expose it as `vinext-migrate-to-vinext`. It requires an existing Next.js project.
