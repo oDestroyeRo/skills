@@ -21,7 +21,6 @@ class CheckedInLibraryTest(unittest.TestCase):
             "mongodb": "query-optimizer",
             "pstack": "how",
             "tstack": "full-stop",
-            "vinext": "migrate-to-vinext",
         }
         for name, short_name in examples.items():
             with self.subTest(plugin=name):
@@ -59,9 +58,9 @@ class CheckedInLibraryTest(unittest.TestCase):
             for file in (checkout / "plugins").glob("*/catalog.json"):
                 for entry in json.loads(file.read_text()):
                     folders[entry["name"]] = checkout / ".cache/skill-files" / file.parent.name / entry["name"]
+            self.assertIn("cloudflare-nextjs-on-cloudflare", folders)
             self.assertIn("cloudflare-workers-best-practices", folders)
             self.assertIn("dstack-ticket-team", folders)
-            self.assertEqual({name for name in folders if name.startswith("vinext-")}, {"vinext-migrate-to-vinext"})
             targets = [".agents/skills", ".claude/skills", ".pi/agent/skills", ".gemini/config/skills",
                        ".gemini/antigravity-cli/skills", ".config/opencode/skills", ".cursor/skills",
                        ".dsh/skills"]

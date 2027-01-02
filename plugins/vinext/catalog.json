@@ -1,9 +1,0 @@
-[
-  {
-    "name": "vinext-migrate-to-vinext",
-    "source": "vinext",
-    "upstream_name": "migrate-to-vinext",
-    "path": ".agents/skills/migrate-to-vinext/SKILL.md",
-    "native_name": "migrate-to-vinext"
-  }
-]

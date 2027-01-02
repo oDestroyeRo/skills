@@ -1,22 +1,21 @@
 {
   "version": 2,
-  "package_version": "1.0.87",
-  "input_sha256": "68ccf4a35f8680e8069c2224f8dbbd3bc95bc73afc778af3993ea09f4f7a377d",
+  "package_version": "1.0.88",
+  "input_sha256": "d35ca7f19d3631b58d14afcb74b2216e44364bd1c82193721421f5dc28dddfb0",
   "bundle_hashes": {
-    "mattpocock": "100c59c0700cd00859a3d399758510fe681004c033bc6e9b69be45674f45bf9a",
-    "pstack": "ec276e462309583ce0a43330e78f2878667d30d04f6c37d2c1747cb327c08ded",
-    "tstack": "3aeb0ae4cf67dd58c26fe7ed78016f7cc67a69d4e7dd2d52c9c126815596dafd",
-    "dstack": "ab81f72778ccf3a3a1ca0b5908464b895f4818e818c527ff8bbd4ee05696479b",
-    "cc": "07f9e475580f57cd991efc8785ee8af1ac96964d375eb41916b190ccb5baf6ad",
-    "mongodb": "96049dc3a80d25fd8dc53d0b2a2cf915a6e11b1ff64da94280a8f73790ab8ee3",
-    "google": "39b7a3a1e7bcef98896e68f6cb7e0fee4e06d8fa3d4d48ccb2bc922be6200bc7",
-    "postgres": "c7fcf7f6507cf8d3a4f9aa35ffe3e9987327ef20e78c72235d4f0b0eb2f6fd45",
-    "cloudflare": "836006c6c97cae20c145683af2e6b8a2295e86787d76e22dd56f9dd140d335f0",
-    "vinext": "4228cf8dfea4ee80eec9ae14694a9ae5a381556497bc310d532c69ecb15bed57"
+    "mattpocock": "344d03db9993f05f75d1eaed0eb3b50727babbef566f5f351f4a80aaad38a22c",
+    "pstack": "ff749f17f0b59da5118db42ca6bff0499640e7e7ec2b152fec429b8b5f35e320",
+    "tstack": "4894e5a3b2c691647f7053668b0ca74c2626a3d228d617383511d945fd3f1ada",
+    "dstack": "7151354c2b54495e74e39961ed9cbb763b55ec98639b2c490e7a5a7577c2fe42",
+    "cc": "fe82607fa508678bcdcb22b6ce0bbabf3eade86316f9550834f96522f0dc4227",
+    "mongodb": "554f5c362428b89a3e6458c4334e786885369352137ed9aaadfa2cb05f7f2263",
+    "google": "09778e55c2d78080d66d684be02e7c958e23d488584ef8f69d2abccb1431474d",
+    "postgres": "1ab8593120e67c9b4de09de4fa1a3d4d62c5277ddedeb6f4d648d2db03152680",
+    "cloudflare": "e128727ae68e1ca9ccfb4a1231a1ed89aa8f70eefd3fdc79aa5f5f58468647be"
   },
   "generated_files": {
-    ".claude-plugin/marketplace.json": "4aedba716de02bb7b448f3f218434420e719c629389d471092151597edfaad54",
-    ".agents/plugins/marketplace.json": "9ab878e7f7f51afc9377db896c1a1080ed5c77abfc94245d65a9ce0c00a28455",
-    "package.json": "9cb2d377ca140bf1dc3c79476ed3ded5923098929f0ea1eeb25913b720f42fa0"
+    ".claude-plugin/marketplace.json": "9c2ed9539ab866b7a1e293e13a18ce42f9ec06ecc5f5a0887991e00aa7074c40",
+    ".agents/plugins/marketplace.json": "c9201439cb2131e3b8377f8d000d3419a68ba7e6ca9a9a26572056915a5a3957",
+    "package.json": "fb16ace9803f2f51b53984b24f23ac1c0904b165e46df16c49103ee48accacf9"
   }
 }

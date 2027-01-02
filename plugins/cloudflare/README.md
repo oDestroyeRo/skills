@@ -2,7 +2,7 @@
 
 Community mirror of Cloudflare's Workers, Durable Objects, Agents SDK, and Cloudflare One skills, with upstream updates.
 
-Version 1.0.87. This bundle contains 25 namespaced skills.
+Version 1.0.88. This bundle contains 25 namespaced skills.
 
 Install in Claude Code with `claude plugin install cloudflare --marketplace oDestroyeRo/skills`.
 
