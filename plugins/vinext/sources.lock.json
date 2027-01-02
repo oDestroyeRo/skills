@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "sources": {
+    "vinext": {
+      "repository": "https://github.com/cloudflare/vinext.git",
+      "ref": "main",
+      "root": ".",
+      "commit": "dec66b8187f3144660079ccc9eec4759fd48c188",
+      "sha256": "bb32b1bc307e861e7353816698ccaecc904868217a38edfff96886904c584eff",
+      "exclude_paths": [],
+      "include_paths": [
+        ".agents/skills/migrate-to-vinext",
+        "LICENSE"
+      ]
+    }
+  }
+}

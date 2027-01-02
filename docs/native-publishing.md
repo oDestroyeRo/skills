@@ -1,6 +1,6 @@
 # Build and distribute native plugins
 
-Generate one marketplace with `mattpocock`, `pstack`, `tstack`, `dstack`, `cc`, `mongodb`, `google`, `postgres`, and `cloudflare` plugins. Each has its own folder, package identity, resources, and release archives. They share the repository's release version. Changes to any collection produce a new release, while consumers choose which plugins to install.
+Generate one marketplace with `mattpocock`, `pstack`, `tstack`, `dstack`, `cc`, `mongodb`, `google`, `postgres`, `cloudflare`, and `vinext` plugins. Each has its own folder, package identity, resources, and release archives. They share the repository's release version. Changes to any collection produce a new release, while consumers choose which plugins to install.
 
 Run these commands from the source checkout, which contains `scripts/`. Installed and extracted plugins contain runtime resources rather than the source build tools. Generation writes local artifacts; publishing and installations are separate actions.
 
@@ -18,8 +18,8 @@ The first build uses `initial_version`, currently `1.0.0`. Later builds incremen
 The generated layout is:
 
 ```text
-.agents/plugins/marketplace.json       Nine Codex entries
-.claude-plugin/marketplace.json        Nine Claude Code entries
+.agents/plugins/marketplace.json       Ten Codex entries
+.claude-plugin/marketplace.json        Ten Claude Code entries
 package.json                           Private development workspace
 plugins/
   mattpocock/                          Matt's native plugin and npm package
@@ -31,6 +31,7 @@ plugins/
   google/                             Google's community plugin and npm package
   postgres/                           Microsoft's PostgreSQL community plugin and npm package
   cloudflare/                         Cloudflare's community plugin and npm package
+  vinext/                             vinext's community plugin and npm package
 dist/
   mattpocock-<version>.zip
   mattpocock-<version>.tar.gz
@@ -50,6 +51,8 @@ dist/
   postgres-<version>.tar.gz
   cloudflare-<version>.zip
   cloudflare-<version>.tar.gz
+  vinext-<version>.zip
+  vinext-<version>.tar.gz
 ```
 
 Each plugin folder contains a skill catalog, native manifests, adapters, `skills/`, and its own upstream resources and license notices. The ZIP and tar.gz bundles also contain the Cursor and Antigravity manifests and `prefixed-skills/` for Pi, Cursor, and Antigravity. The root workspace is private. The builder discovers skills from each configured source and writes entry points only into that source's plugin folder. For dstack, the builder reads `collections/dstack/` directly and records the path and content hash in the bundle's `sources.lock.json`. Changes to local files count toward the release version.
@@ -73,6 +76,7 @@ claude plugin validate --strict --profile directory plugins/mongodb
 claude plugin validate --strict --profile directory plugins/google
 claude plugin validate --strict --profile directory plugins/postgres
 claude plugin validate --strict --profile directory plugins/cloudflare
+claude plugin validate --strict --profile directory plugins/vinext
 claude plugin validate --strict .claude-plugin/marketplace.json
 ```
 
@@ -83,13 +87,15 @@ npm install --ignore-scripts --no-package-lock
 node --test tests/*.test.mjs
 ```
 
-The npm packages are `@odestroyero/mattpocock-skills`, `@odestroyero/pstack-skills`, `@odestroyero/tstack-skills`, `@odestroyero/dstack-skills`, `@odestroyero/anthropic-skills`, `@odestroyero/mongodb-skills`, `@odestroyero/google-skills`, `@odestroyero/postgres-skills`, and `@odestroyero/cloudflare-skills`. Registry publication requires ownership of that scope. The repo's packaging code uses MIT. Upstream terms remain in each bundle's `upstream/` folder and are linked from its notice index. Anthropic's npm license field points to that index because its skills and assets have separate terms. The MongoDB, Google, and Cloudflare packages link their Apache 2.0 source licenses through their notice indexes.
+The npm packages are `@odestroyero/mattpocock-skills`, `@odestroyero/pstack-skills`, `@odestroyero/tstack-skills`, `@odestroyero/dstack-skills`, `@odestroyero/anthropic-skills`, `@odestroyero/mongodb-skills`, `@odestroyero/google-skills`, `@odestroyero/postgres-skills`, `@odestroyero/cloudflare-skills`, and `@odestroyero/vinext-skills`. Registry publication requires ownership of that scope. The repo's packaging code uses MIT. Upstream terms remain in each bundle's `upstream/` folder and are linked from its notice index. Anthropic's npm license field points to that index because its skills and assets have separate terms. The MongoDB, Google, and Cloudflare packages link their Apache 2.0 source licenses through their notice indexes.
 
 If Antigravity is installed, validate each extracted plugin folder with `agy plugin validate --strict`. Check skill names and versions in each target client. Schema and SDK checks do not prove live discovery or workflow execution across every client.
 
 ## Update the Git marketplaces
 
 The daily workflow runs `sync`, which reads each upstream's configured manifest or skill roots, rebuilds each plugin, and updates the release version when inputs change. It checks the result and runs tests before committing generated updates. Additions and removals update the appropriate plugin without a second skill list. tstack, MongoDB, Google, and Cloudflare use their `skills/` directories directly, so newly added or removed skills are picked up automatically. Anthropic also uses that directory, with a license-file hash filter applied before archiving. New skills with approved terms are included; missing or changed terms are omitted and recorded in `sources.lock.json`. Review license changes before extending the hash list.
+
+For vinext, `include_paths` selects the public migration skill and license from the monorepo. Use a nonempty list of literal paths relative to the source root. Sync applies `exclude_paths` after selection. Sources that use `license_filter` select paths through that filter instead.
 
 The daily workflow publishes the ZIP and tar.gz bundles to [GitHub Releases](https://github.com/oDestroyeRo/skills/releases) after validation and push. It uses the package version as the tag and resumes incomplete draft uploads on the next run.
 

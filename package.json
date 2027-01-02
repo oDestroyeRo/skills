@@ -1,6 +1,6 @@
 {
   "name": "odestroyero-skills-workspace",
-  "version": "1.0.86",
+  "version": "1.0.87",
   "private": true,
   "license": "MIT",
   "pi": {
@@ -16,7 +16,8 @@
     "plugins/mongodb",
     "plugins/google",
     "plugins/postgres",
-    "plugins/cloudflare"
+    "plugins/cloudflare",
+    "plugins/vinext"
   ],
   "devDependencies": {
     "@opencode/plugin": "2.2.5",

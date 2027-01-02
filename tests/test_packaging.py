@@ -192,6 +192,46 @@ class NativePackagingTest(unittest.TestCase):
         self.assertEqual(self.lock(), original)
         self.assertEqual(before, after)
 
+    def test_source_includes_only_selected_skills_and_their_license(self):
+        checkout = self.fixture.upstreams["pstack"]
+        package = checkout / "pstack"
+        (package / ".agents").mkdir()
+        (package / "skills").rename(package / ".agents/skills")
+        (package / "README.md").write_text("Unrelated project documentation.\n")
+        source = next(source for source in self.fixture.config["sources"] if source["id"] == "pstack")
+        source["skill_roots"] = [".agents/skills"]
+        source["include_paths"] = [".agents/skills/tdd", "LICENSE"]
+        self.fixture.write_config()
+        self.fixture.commit(checkout, "publish one skill inside a monorepo")
+        self.fixture.command("sync")
+        self.fixture.command("check")
+        snapshot = self.bundle / "upstream/pstack"
+        self.assertEqual({path.name for path in snapshot.iterdir()}, {".agents", "LICENSE"})
+        self.assertEqual(self.fixture.resource("pstack-tdd", "examples.md").read_bytes(),
+                         (package / ".agents/skills/tdd/examples.md").read_bytes())
+        before = self.lock()
+        shutil.copytree(package / ".agents/skills/tdd", package / ".agents/skills/internal")
+        self.fixture.commit(checkout, "add a maintainer-only skill")
+        self.fixture.command("sync")
+        self.assertEqual(self.lock(), before)
+        self.assertFalse((snapshot / ".agents/skills/internal").exists())
+        source["include_paths"].append("README.md")
+        self.fixture.write_config()
+        self.assertIn("inclusions changed", self.fixture.command("check", success=False).stderr)
+        self.fixture.command("sync", "--locked")
+        self.fixture.command("check")
+        self.assertTrue((snapshot / "README.md").is_file())
+
+    def test_invalid_source_inclusions_preserve_the_previous_snapshot(self):
+        source = self.fixture.config["sources"][0]
+        before = self.lock()
+        for invalid in ([], ".", ["."], ["../outside"], ["/outside"], [None], ["skills", "missing"]):
+            with self.subTest(paths=invalid):
+                source["include_paths"] = invalid
+                self.fixture.write_config()
+                self.fixture.command("sync", success=False)
+                self.assertEqual(self.lock(), before)
+
     def test_source_exclusions_remove_only_configured_maintenance_files(self):
         checkout = self.fixture.upstreams["pstack"]
         package = checkout / "pstack"
@@ -269,6 +309,12 @@ class NativePackagingTest(unittest.TestCase):
         lock = json.loads((self.repo / "sources.lock.json").read_text())["sources"]["mattpocock"]
         self.assertEqual({entry["path"] for entry in lock["omitted_skills"]}, {"skills/restricted", "skills/unlicensed"})
         self.assertIn("upstream/mattpocock/skills/tdd/LICENSE.txt", (bundle / "THIRD_PARTY_NOTICES.md").read_text())
+        source["include_paths"] = ["skills/restricted"]
+        self.fixture.write_config()
+        self.assertIn("Cannot combine", self.fixture.command("sync", success=False).stderr)
+        self.assertFalse((snapshot / "skills/restricted").exists())
+        del source["include_paths"]
+        self.fixture.write_config()
         added = checkout / "skills/added"
         added.mkdir()
         (added / "SKILL.md").write_text("---\nname: added\ndescription: A newly approved workflow.\n---\n\nWorkflow.\n")
