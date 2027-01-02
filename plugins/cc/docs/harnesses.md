@@ -69,3 +69,7 @@ Configure the MongoDB MCP server separately for skills that need database tools.
 ## Google and Microsoft PostgreSQL workflows
 
 For Google service integrations, use [Google's marketplace](https://github.com/google/skills). For skills that need a PostgreSQL connection, follow the [upstream plugin setup](https://github.com/microsoft/postgres-skills).
+
+## Cloudflare workflows
+
+The community mirror installs skills only. Configure the [Cloudflare MCP server](https://github.com/cloudflare/skills#mcp-servers) separately for live API access. For command-line workflows, use `cf` or `wrangler` as appropriate for the project.

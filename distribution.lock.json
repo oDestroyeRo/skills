@@ -1,20 +1,21 @@
 {
   "version": 2,
-  "package_version": "1.0.85",
-  "input_sha256": "8e7776f44b3b04cbe58eb5a0abf3d2bf74c98f7356d9fcade00a3adcde6135c4",
+  "package_version": "1.0.86",
+  "input_sha256": "a274ea9407e8b229ef65f19be2b7580b2a5f7ec589bd1fa440fc3a8b8757498d",
   "bundle_hashes": {
-    "mattpocock": "c2c27f7140077258781bdfaec38dd54125cb76a490bb1b42e2552513366c2885",
-    "pstack": "8dccef45b0d561f0f28769c1092166ea7f546b5789c0530271f09faac4497d74",
-    "tstack": "990f56add203ab0414b068cf7a6cbccb376e00fee1f19e9bc2959d470fe70b34",
-    "dstack": "b9ecc17096a47f3c685df15482cd10f12da911e8c0912bf69165e437f9de1f87",
-    "cc": "44f367928cfc99bf6f3a1abb64608caa9596c2cdf43322a90dc53d2b9d9d197c",
-    "mongodb": "6e46d0e5d1373d1396ae81e296470a4dd636f11c4036f81419827ecc4f6ab6a2",
-    "google": "c70ff4015be4f4efd1bb1f1cab9ce74dfd13161ad22279c27776a2f04a7e3521",
-    "postgres": "9e272d2ed847905a864d2101a2fc458cfe3eeb1fc191446e0d02dae5d95c7d87"
+    "mattpocock": "0149f7df5951174ab828192786aef1f16e2cba9e5af51a2e2eb0742efbaa5c8d",
+    "pstack": "97e35e95be9c50b4d0503fb2d85015cea6dda3f90658fc1cf5cd803c050e034d",
+    "tstack": "9c4b0195b77a02e4cbb3e92e8782a69f2abb848048b354b80a4b01695193dcd3",
+    "dstack": "0b1899952f7e9d6e1a1e81ca2b7e44e7a00c723158c79c73657020e2877a0a26",
+    "cc": "1593ff84082195cc75b313871007554fbbcc1c3f004930598c873fa1ddda9211",
+    "mongodb": "b0d7d0a128b8b3c8be809840d02df7e7accdb8b4612a93308331c05f92ee6521",
+    "google": "7429b015a340b3f4a143aa5473bc03279f86da29ebbb9be0acd9da1573d181d6",
+    "postgres": "ecccf5ff8f00dc594e33f7cce103958633a2029dbbf2f8b768b13b399f803e7f",
+    "cloudflare": "1dd4680e4e582e2e694b8ab3da06a9258445a0b8e94d87fe69a4c1c0fcd7202d"
   },
   "generated_files": {
-    ".claude-plugin/marketplace.json": "01d937c04caa34207bb9a6579faf41657649899ad552f4f591d0947e48315256",
-    ".agents/plugins/marketplace.json": "b1a9519a85c47e1956d252058e9c3d217494092c5ed4cf63f9f2df012dd7d255",
-    "package.json": "bea73284e48287d96cca7b3e33e464ab6bc792d2f6092bb7e113c3939199d2cf"
+    ".claude-plugin/marketplace.json": "9d81a97761a6add9c7633bc67deabe3b8c5ce7277796929f73c1540aaf58ccae",
+    ".agents/plugins/marketplace.json": "c9201439cb2131e3b8377f8d000d3419a68ba7e6ca9a9a26572056915a5a3957",
+    "package.json": "d8f5506c735a9b10760ac74dd78cae79a005a9344a3c74cb17db58df0a27ff1b"
   }
 }

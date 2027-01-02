@@ -15,6 +15,7 @@ class CheckedInLibraryTest(unittest.TestCase):
     def test_native_packages_use_short_names_and_resolve_workflows(self):
         examples = {
             "cc": "frontend-design",
+            "cloudflare": "workers-best-practices",
             "dstack": "ticket-team",
             "mattpocock": "code-review",
             "mongodb": "query-optimizer",
@@ -57,6 +58,7 @@ class CheckedInLibraryTest(unittest.TestCase):
             for file in (checkout / "plugins").glob("*/catalog.json"):
                 for entry in json.loads(file.read_text()):
                     folders[entry["name"]] = checkout / ".cache/skill-files" / file.parent.name / entry["name"]
+            self.assertIn("cloudflare-workers-best-practices", folders)
             self.assertIn("dstack-ticket-team", folders)
             targets = [".agents/skills", ".claude/skills", ".pi/agent/skills", ".gemini/config/skills",
                        ".gemini/antigravity-cli/skills", ".config/opencode/skills", ".cursor/skills",

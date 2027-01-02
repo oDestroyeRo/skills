@@ -1,0 +1,177 @@
+[
+  {
+    "name": "cloudflare-agents-sdk",
+    "source": "cloudflare",
+    "upstream_name": "agents-sdk",
+    "path": "skills/agents-sdk/SKILL.md",
+    "native_name": "agents-sdk"
+  },
+  {
+    "name": "cloudflare-artifacts",
+    "source": "cloudflare",
+    "upstream_name": "artifacts",
+    "path": "skills/artifacts/SKILL.md",
+    "native_name": "artifacts"
+  },
+  {
+    "name": "cloudflare-basin",
+    "source": "cloudflare",
+    "upstream_name": "basin",
+    "path": "skills/basin/SKILL.md",
+    "native_name": "basin"
+  },
+  {
+    "name": "cloudflare-cf-cli",
+    "source": "cloudflare",
+    "upstream_name": "cf-cli",
+    "path": "skills/cf-cli/SKILL.md",
+    "native_name": "cf-cli"
+  },
+  {
+    "name": "cloudflare-cloudflare",
+    "source": "cloudflare",
+    "upstream_name": "cloudflare",
+    "path": "skills/cloudflare/SKILL.md",
+    "native_name": "cloudflare"
+  },
+  {
+    "name": "cloudflare-cloudflare-app-bootstrap",
+    "source": "cloudflare",
+    "upstream_name": "cloudflare-app-bootstrap",
+    "path": "skills/cloudflare-app-bootstrap/SKILL.md",
+    "native_name": "app-bootstrap"
+  },
+  {
+    "name": "cloudflare-cloudflare-email-service",
+    "source": "cloudflare",
+    "upstream_name": "cloudflare-email-service",
+    "path": "skills/cloudflare-email-service/SKILL.md",
+    "native_name": "email-service"
+  },
+  {
+    "name": "cloudflare-cloudflare-one",
+    "source": "cloudflare",
+    "upstream_name": "cloudflare-one",
+    "path": "skills/cloudflare-one/SKILL.md",
+    "native_name": "one"
+  },
+  {
+    "name": "cloudflare-cloudflare-one-migrations",
+    "source": "cloudflare",
+    "upstream_name": "cloudflare-one-migrations",
+    "path": "skills/cloudflare-one-migrations/SKILL.md",
+    "native_name": "one-migrations"
+  },
+  {
+    "name": "cloudflare-durable-objects",
+    "source": "cloudflare",
+    "upstream_name": "durable-objects",
+    "path": "skills/durable-objects/SKILL.md",
+    "native_name": "durable-objects"
+  },
+  {
+    "name": "cloudflare-flagship",
+    "source": "cloudflare",
+    "upstream_name": "flagship",
+    "path": "skills/flagship/SKILL.md",
+    "native_name": "flagship"
+  },
+  {
+    "name": "cloudflare-frameworks-on-cloudflare",
+    "source": "cloudflare",
+    "upstream_name": "frameworks-on-cloudflare",
+    "path": "skills/frameworks-on-cloudflare/SKILL.md",
+    "native_name": "frameworks-on-cloudflare"
+  },
+  {
+    "name": "cloudflare-gateway-workers",
+    "source": "cloudflare",
+    "upstream_name": "gateway-workers",
+    "path": "skills/gateway-workers/SKILL.md",
+    "native_name": "gateway-workers"
+  },
+  {
+    "name": "cloudflare-k2",
+    "source": "cloudflare",
+    "upstream_name": "k2",
+    "path": "skills/k2/SKILL.md",
+    "native_name": "k2"
+  },
+  {
+    "name": "cloudflare-nextjs-on-cloudflare",
+    "source": "cloudflare",
+    "upstream_name": "nextjs-on-cloudflare",
+    "path": "skills/nextjs-on-cloudflare/SKILL.md",
+    "native_name": "nextjs-on-cloudflare"
+  },
+  {
+    "name": "cloudflare-programmable-flow-protection",
+    "source": "cloudflare",
+    "upstream_name": "programmable-flow-protection",
+    "path": "skills/programmable-flow-protection/SKILL.md",
+    "native_name": "programmable-flow-protection"
+  },
+  {
+    "name": "cloudflare-sandbox-migrate-to-next",
+    "source": "cloudflare",
+    "upstream_name": "sandbox-migrate-to-next",
+    "path": "skills/sandbox-migrate-to-next/SKILL.md",
+    "native_name": "sandbox-migrate-to-next"
+  },
+  {
+    "name": "cloudflare-sandbox-next",
+    "source": "cloudflare",
+    "upstream_name": "sandbox-next",
+    "path": "skills/sandbox-next/SKILL.md",
+    "native_name": "sandbox-next"
+  },
+  {
+    "name": "cloudflare-sandbox-stable",
+    "source": "cloudflare",
+    "upstream_name": "sandbox-stable",
+    "path": "skills/sandbox-stable/SKILL.md",
+    "native_name": "sandbox-stable"
+  },
+  {
+    "name": "cloudflare-turnstile-spin",
+    "source": "cloudflare",
+    "upstream_name": "turnstile-spin",
+    "path": "skills/turnstile-spin/SKILL.md",
+    "native_name": "turnstile-spin"
+  },
+  {
+    "name": "cloudflare-web-perf",
+    "source": "cloudflare",
+    "upstream_name": "web-perf",
+    "path": "skills/web-perf/SKILL.md",
+    "native_name": "web-perf"
+  },
+  {
+    "name": "cloudflare-workers-best-practices",
+    "source": "cloudflare",
+    "upstream_name": "workers-best-practices",
+    "path": "skills/workers-best-practices/SKILL.md",
+    "native_name": "workers-best-practices"
+  },
+  {
+    "name": "cloudflare-workers-development",
+    "source": "cloudflare",
+    "upstream_name": "workers-development",
+    "path": "skills/workers-development/SKILL.md",
+    "native_name": "workers-development"
+  },
+  {
+    "name": "cloudflare-workers-profiling",
+    "source": "cloudflare",
+    "upstream_name": "workers-profiling",
+    "path": "skills/workers-profiling/SKILL.md",
+    "native_name": "workers-profiling"
+  },
+  {
+    "name": "cloudflare-wrangler",
+    "source": "cloudflare",
+    "upstream_name": "wrangler",
+    "path": "skills/wrangler/SKILL.md",
+    "native_name": "wrangler"
+  }
+]
